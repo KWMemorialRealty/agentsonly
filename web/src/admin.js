@@ -5,7 +5,7 @@ export async function renderAdmin(ctx, tab = 'events') {
   const { sb, app, esc, me, fFull } = ctx
   const [{ data: isAdm }, { data: isSuper }, { data: isFull }] = await Promise.all([sb.rpc('is_admin'), sb.rpc('is_super_user'), sb.rpc('is_full_admin')])
   if (!me || !isAdm) { app.innerHTML = '<h1>Admin</h1><div class="card">This area is for office admins.</div>'; return }
-  const tabs = [['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Agents'], ['creds', 'Credentials'], ['courses', 'Courses'], ['pages', 'Pages'], ...(isSuper ? [['roles', 'Admins']] : [])]
+  const tabs = [['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Agents'], ['creds', 'Credentials'], ['courses', 'Courses'], ['depts', 'Departments'], ['pages', 'Pages'], ...(isSuper ? [['roles', 'Admins']] : [])]
   const head = `<h1>Admin</h1><div class="chips">${tabs.map(([k, l]) => `<a class="chip ${k === tab ? 'on' : ''}" href="#/admin/${k}">${l}</a>`).join('')}</div>`
   if (tab === 'agent') { const m = await import('./crm.js'); return m.renderAgentRecord(ctx, recId, `<p><a href="#/admin/agents">← All agents</a></p>`) }
   const msg = (t, bad) => { const m = document.getElementById('msg'); if (m) { m.textContent = t; m.className = bad ? 'err' : 'ok' } }
@@ -110,6 +110,28 @@ export async function renderAdmin(ctx, tab = 'events') {
       if (error) msg(/overlap|exclusion/i.test(error.message) ? 'That room is already booked for part of that time.' : error.message, true); else { dlg.close(); renderAdmin(ctx, 'bookings') } }
     document.querySelectorAll('[data-cx]').forEach(x => x.onclick = async () => { if (!confirm('Cancel this booking?')) return; await sb.from('bookings').update({ status: 'canceled' }).eq('id', x.dataset.cx); renderAdmin(ctx, 'bookings') })
     document.querySelectorAll('[data-del]').forEach(x => x.onclick = async () => { if (!confirm('Permanently delete this booking record?')) return; await sb.from('bookings').delete().eq('id', x.dataset.del); renderAdmin(ctx, 'bookings') })
+    return
+  }
+
+  if (tab === 'depts') {
+    const [{ data: ds }, { data: its }, { data: wc }, { STAFF_GROUPS }] = await Promise.all([sb.from('departments').select('*').order('sort_order'), sb.from('department_items').select('*').order('sort_order'), sb.from('wall_of_value_categories').select('name').order('sort_order'), import('./crm.js')])
+    app.innerHTML = head + `<p class="muted">Each department page shows its team (from the Leadership &amp; staff setting on each person), your quick links, and the sections of the Resource Page you tick. Add or remove people under Agents.</p>
+      ${(ds || []).map(x => `<form class="card" data-d="${esc(x.slug)}"><h3 style="margin-top:0">${esc(x.name)} <a href="#/dept/${esc(x.slug)}" class="small"><u>View</u></a></h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px"><div><label>Name</label><input name="name" value="${esc(x.name)}" required></div><div><label>Team shown under "Who to contact"</label><select name="staff_group"><option value="">None</option>${STAFF_GROUPS.map(([g]) => `<option ${x.staff_group === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div><div><label>Department email</label><input name="email" value="${esc(x.email || '')}"></div><div><label>Department phone</label><input name="phone" value="${esc(x.phone || '')}"></div><div><label>Order</label><input name="sort_order" type="number" value="${x.sort_order}"></div></div>
+        <label>Description</label><input name="blurb" value="${esc(x.blurb || '')}"><label>Resource Page sections to show</label><div class="chips">${(wc || []).map(c => `<label class="chip" style="margin:0"><input type="checkbox" name="wc" value="${esc(c.name)}" style="width:auto;padding:0" ${(x.wall_categories || []).includes(c.name) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>
+        <label><input type="checkbox" name="active" style="width:auto" ${x.active ? 'checked' : ''}> Visible to agents</label><p><button>Save ${esc(x.name)}</button> <span class="small msg"></span></p>
+        <h4 style="margin:6px 0">Quick links</h4>${(its || []).filter(i => i.dept_slug === x.slug).map(i => `<div class="tl"><time>${i.sort_order}</time><div><b>${esc(i.title)}</b> <span class="muted small">${esc(i.url)}</span> <button type="button" class="ghost" data-di="${i.id}">Remove</button></div></div>`).join('') || '<p class="muted small">None yet.</p>'}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 10px"><div><label>Title</label><input class="nt"></div><div><label>Link (https://… or #/page/…)</label><input class="nu"></div><div><label>Short note</label><input class="nd"></div></div><p><button type="button" class="ghost addi">Add link</button></p></form>`).join('')}
+      <form class="card" id="nd"><h3 style="margin-top:0">Add a department</h3><label>Name</label><input name="name" required><p><button>Add department</button></p><p id="msg"></p></form>`
+    document.querySelectorAll('form[data-d]').forEach(f => {
+      const slug = f.dataset.d, m = t => { f.querySelector('.msg').textContent = t }
+      f.onsubmit = async ev => { ev.preventDefault(); const fd = new FormData(f), v = Object.fromEntries(fd), n = s => (s || '').trim() || null
+        const { error } = await sb.from('departments').update({ name: v.name.trim(), staff_group: n(v.staff_group), email: n(v.email), phone: n(v.phone), blurb: n(v.blurb), sort_order: +v.sort_order || 100, wall_categories: fd.getAll('wc'), active: !!v.active }).eq('slug', slug); m(error ? error.message : 'Saved.') }
+      f.querySelector('.addi').onclick = async () => { const t = f.querySelector('.nt').value.trim(), u = f.querySelector('.nu').value.trim(); if (!t || !u) return m('Add a title and a link.')
+        const { error } = await sb.from('department_items').insert({ dept_slug: slug, title: t, url: u, description: f.querySelector('.nd').value.trim() || null, sort_order: 50 }); error ? m(error.message) : renderAdmin(ctx, 'depts') }
+      f.querySelectorAll('[data-di]').forEach(b => b.onclick = async () => { await sb.from('department_items').delete().eq('id', b.dataset.di); renderAdmin(ctx, 'depts') })
+    })
+    document.getElementById('nd').onsubmit = async ev => { ev.preventDefault(); const name = new FormData(ev.target).get('name').trim(); const { error } = await sb.from('departments').insert({ slug: slugify(name), name, sort_order: 100 }); error ? msg(error.message, 1) : renderAdmin(ctx, 'depts') }
     return
   }
 

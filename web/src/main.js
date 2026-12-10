@@ -45,8 +45,8 @@ const KWLOGOS = 'https://drive.google.com/drive/folders/1mI4IRLJXSiz7BKeCXAzJDkk
 // One menu drives the desktop dropdowns, the phone drawer and the page links. [label, href, sub-label?]
 const MENU = [
   ['Departments', null, [
-    ['Accounting', '#/wall/Listings and transactions', 'Get paid, commission, transactions'], ['Compliance', '#/wall/Contracts and compliance'], ['Leadership', '#/page/leadership'],
-    ['Marketing Support', '#/wall/Marketing and listing tools'], ['Preferred Partners', '#/partners', 'Lenders, title, inspectors and more'], ['Tech Support', '#/page/tech']]],
+    ['All departments', '#/dept', 'Who to ask and everything each offers'], ['Accounting', '#/dept/accounting'], ['Agent Success', '#/dept/agent-success'], ['Luxury', '#/dept/luxury'],
+    ['Marketing, Events & Operations', '#/dept/marketing'], ['Risk & Compliance', '#/dept/compliance'], ['Technology', '#/dept/technology'], ['Leadership', '#/page/leadership'], ['Preferred Partners', '#/partners', 'Lenders, title, inspectors and more']]],
   ['Calendar', null, [['Calendar', '#/calendar', 'List, month and print'], ['Events', '#/events', 'Register for classes and events']]],
   ['Command', 'https://agent.kw.com', null],
   ['Reserve', '#/reserve', null],
@@ -65,8 +65,8 @@ const lk = (t, h, sub) => `<a href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="
 const TILES = [
   ['Agents', '#/agents', 'agents'], ['Reserve', '#/reserve', 'reserve'], ['Calendar', '#/calendar', 'calendar'], ['Events', '#/events', 'events'],
   ['Command', 'https://agent.kw.com', 'command'], ['Exclusives', '#/offmarket', 'exclusives'], ['Open Houses', '#/openhouses', 'oh'], ['Preferred Partners', '#/partners', 'handshake'],
-  ['Training Videos', '#/videos', 'play'], ['Courses', '#/courses', 'school'], ['Get Paid', '#/wall/Listings and transactions', 'pay'], ['Compliance', '#/wall/Contracts and compliance', 'shield'],
-  ['Tech Help', '#/page/tech', 'tech'], ['Office', '#/page/office', 'office'], ['Resources', '#/wall', 'resources'], ['Community', '#/wall/Community and social', 'group'],
+  ['Training Videos', '#/videos', 'play'], ['Courses', '#/courses', 'school'], ['Get Paid', '#/dept/accounting', 'pay'], ['Compliance', '#/dept/compliance', 'shield'],
+  ['Tech Help', '#/dept/technology', 'tech'], ['Office', '#/page/office', 'office'], ['Resources', '#/wall', 'resources'], ['Community', '#/wall/Community and social', 'group'],
 ]
 
 const c0 = { isAdmin: false }
@@ -410,6 +410,31 @@ const routes = {
     draw()
   },
 
+
+  async dept(slug) {
+    if (!need()) return
+    const href = u => /^https?:|^tel:|^mailto:/i.test(u || '') ? [esc(u), 'target="_blank" rel="noopener"'] : /^#\//.test(u || '') ? [esc(u), ''] : ['#', '']
+    const card = l => { const [h, t] = href(l.url); return `<a class="card" href="${h}" ${t}><b>${esc(l.title)}</b><br><span class="muted small">${esc(l.description || '')}</span></a>` }
+    if (!slug) {
+      const { data } = await sb.from('departments').select('slug,name,blurb').eq('active', true).order('sort_order')
+      app.innerHTML = `<div class="ph"><div><h1>Departments</h1><p class="sub">Each department is the one place for who to ask and everything it offers.</p></div></div><div class="grid">${(data || []).map(x => `<a class="card" href="#/dept/${esc(x.slug)}"><b>${esc(x.name)}</b><br><span class="muted small">${esc(x.blurb || '')}</span></a>`).join('')}<a class="card" href="#/page/leadership"><b>Leadership</b><br><span class="muted small">The leadership and support team</span></a><a class="card" href="#/partners"><b>Preferred Partners</b><br><span class="muted small">Lenders, title, inspectors and more</span></a></div>`
+      return
+    }
+    const { data: dp } = await sb.from('departments').select('*').eq('slug', slug).maybeSingle()
+    if (!dp) { app.innerHTML = `<h1>Department</h1>${empty('We could not find that department.')}`; return }
+    const [{ data: staff }, { data: items }, { data: cats }, { data: links }] = await Promise.all([
+      dp.staff_group ? sb.from('contacts').select('first_name,last_name,photo_url,phone,email,staff_title,staff_ask,staff_order').eq('staff_group', dp.staff_group).eq('show_in_directory', true).order('staff_order') : { data: [] },
+      sb.from('department_items').select('title,url,description').eq('dept_slug', slug).order('sort_order'),
+      (dp.wall_categories || []).length ? sb.from('wall_of_value_categories').select('id,name,sort_order').in('name', dp.wall_categories).order('sort_order') : { data: [] },
+      (dp.wall_categories || []).length ? sb.from('wall_of_value_links').select('category_id,title,url,description').eq('active', true).order('sort_order') : { data: [] }])
+    const person = a => `<div class="dperson">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : `<div class="ph">${esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>`}<div><b>${esc(a.first_name)} ${esc(a.last_name)}</b><br><span class="muted small">${esc(a.staff_title || '')}</span>${a.staff_ask ? `<p class="small" style="margin:4px 0 0"><b>Ask about:</b> ${esc(a.staff_ask)}</p>` : ''}<p class="dact">${a.phone ? `<a class="btn ghost" href="tel:${esc(a.phone)}">Call</a>` : ''}${/\.invalid$/.test(a.email || '.invalid') ? '' : `<a class="btn ghost" href="mailto:${esc(a.email)}">Email</a>`}</p></div></div>`
+    const wallSecs = (cats || []).map(c => ({ c, ls: (links || []).filter(l => l.category_id === c.id) })).filter(x => x.ls.length)
+    app.innerHTML = `<div class="ph"><div><h1>${esc(dp.name)}</h1>${dp.blurb ? `<p class="sub">${esc(dp.blurb)}</p>` : ''}</div></div>
+      <h2>Who to contact</h2>${dp.email || dp.phone ? `<p>Department line: ${dp.email ? `<a href="mailto:${esc(dp.email)}"><u>${esc(dp.email)}</u></a>` : ''}${dp.email && dp.phone ? ' · ' : ''}${dp.phone ? `<a href="tel:${esc(dp.phone)}"><u>${esc(dp.phone)}</u></a>` : ''}</p>` : ''}
+      <div class="dstaff">${(staff || []).map(person).join('') || '<p class="muted">Contacts will be listed here soon.</p>'}</div>
+      ${(items || []).length ? `<h2>Quick links</h2><div class="grid">${items.map(card).join('')}</div>` : ''}
+      ${wallSecs.map(({ c, ls }) => `<h2>${esc(c.name)}</h2><div class="grid">${ls.map(card).join('')}</div>`).join('')}`
+  },
 
   async wall(name) {
     if (!need()) return
