@@ -423,7 +423,7 @@ const routes = {
     const { data: dp } = await sb.from('departments').select('*').eq('slug', slug).maybeSingle()
     if (!dp) { app.innerHTML = `<h1>Department</h1>${empty('We could not find that department.')}`; return }
     const [{ data: staff }, { data: items }, { data: cats }, { data: links }] = await Promise.all([
-      dp.staff_group ? sb.from('contacts').select('first_name,last_name,photo_url,phone,email,staff_title,staff_ask,staff_order').eq('staff_group', dp.staff_group).eq('show_in_directory', true).order('staff_order') : { data: [] },
+      dp.staff_group ? sb.from('contacts').select('first_name,last_name,photo_url,phone,email,staff_group,staff_also,staff_title,staff_ask,staff_order').not('staff_group', 'is', null).eq('show_in_directory', true).order('staff_order') : { data: [] },
       sb.from('department_items').select('title,url,description').eq('dept_slug', slug).order('sort_order'),
       (dp.wall_categories || []).length ? sb.from('wall_of_value_categories').select('id,name,sort_order').in('name', dp.wall_categories).order('sort_order') : { data: [] },
       (dp.wall_categories || []).length ? sb.from('wall_of_value_links').select('category_id,title,url,description').eq('active', true).order('sort_order') : { data: [] }])
@@ -431,7 +431,7 @@ const routes = {
     const wallSecs = (cats || []).map(c => ({ c, ls: (links || []).filter(l => l.category_id === c.id) })).filter(x => x.ls.length)
     app.innerHTML = `<div class="ph"><div><h1>${esc(dp.name)}</h1>${dp.blurb ? `<p class="sub">${esc(dp.blurb)}</p>` : ''}</div></div>
       <h2>Who to contact</h2>${dp.email || dp.phone ? `<p>Department line: ${dp.email ? `<a href="mailto:${esc(dp.email)}"><u>${esc(dp.email)}</u></a>` : ''}${dp.email && dp.phone ? ' · ' : ''}${dp.phone ? `<a href="tel:${esc(dp.phone)}"><u>${esc(dp.phone)}</u></a>` : ''}</p>` : ''}
-      <div class="dstaff">${(staff || []).map(person).join('') || '<p class="muted">Contacts will be listed here soon.</p>'}</div>
+      <div class="dstaff">${(staff || []).filter(a => a.staff_group === dp.staff_group || (a.staff_also || []).includes(dp.staff_group)).map(person).join('') || '<p class="muted">Contacts will be listed here soon.</p>'}</div>
       ${(items || []).length ? `<h2>Quick links</h2><div class="grid">${items.map(card).join('')}</div>` : ''}
       ${wallSecs.map(({ c, ls }) => `<h2>${esc(c.name)}</h2><div class="grid">${ls.map(card).join('')}</div>`).join('')}`
   },
