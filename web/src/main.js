@@ -358,11 +358,7 @@ const routes = {
     const draw = () => { const c = document.getElementById('c').value, q = document.getElementById('q').value.toLowerCase()
       document.getElementById('list').innerHTML = (data || []).filter(p => (!c || p.category === c) && (!q || `${p.name} ${p.offer || ''} ${p.description || ''}`.toLowerCase().includes(q))).map(p => `<div class="card">${p.logo_url ? `<img class="th" style="object-fit:contain;background:#fff" src="${esc(p.logo_url)}" alt="" loading="lazy">` : ''}<b>${esc(p.name)}</b> <span class="tag">${esc(p.category || '')}</span><p>${esc(p.offer || p.description || '')}</p>
       <p class="muted small">${esc(p.contact_name || '')}${p.phone ? ' · ' + esc(p.phone) : ''}</p>${p.website ? `<a href="${esc(safeUrl(p.website))}" target="_blank" rel="noopener"><u>Website</u></a>` : ''}</div>`).join('') || empty('No match.') }
-    app.innerHTML = `<div class="ph"><div><h1>Preferred Partners</h1><p class="sub">Trusted lenders, title companies, inspectors and vendors for our agents.</p></div></div><div class="bar"><input id="q" type="search" placeholder="Search partners"><select id="c"><option value="">All categories</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></div><div id="list" class="grid"></div><dialog id="vd" class="vd"><div class="vh"><b id="vt"></b><button class="ghost" id="vx" aria-label="Close">✕</button></div><div class="vf" id="vf"></div><p id="vdesc" style="white-space:pre-wrap"></p><p><a class="btn" id="vyt" target="_blank" rel="noopener">▶ Watch on YouTube</a></p></dialog>`
-    const vd = document.getElementById('vd')
-    const play = v => { if (!v) return; document.getElementById('vt').textContent = v.title; document.getElementById('vdesc').textContent = v.description || ''; document.getElementById('vyt').href = safeUrl(v.youtube_url); document.getElementById('vf').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.youtube_id)}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(v.title)}"></iframe>`; vd.showModal() }
-    const stop = () => { document.getElementById('vf').innerHTML = '' }
-    document.getElementById('vx').onclick = () => vd.close(); vd.addEventListener('close', stop); vd.addEventListener('click', e => { if (e.target === vd) vd.close() })
+    app.innerHTML = `<div class="ph"><div><h1>Preferred Partners</h1><p class="sub">Trusted lenders, title companies, inspectors and vendors for our agents.</p></div></div><div class="bar"><input id="q" type="search" placeholder="Search partners"><select id="c"><option value="">All categories</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></div><div id="list" class="grid"></div>`
     document.getElementById('q').oninput = draw; document.getElementById('c').onchange = draw; draw()
   },
 
@@ -377,7 +373,11 @@ const routes = {
       document.getElementById('n').textContent = `${r.length} videos`
       document.querySelectorAll('[data-v]').forEach(a => a.onclick = e => { e.preventDefault(); play((data || []).find(v => v.youtube_id === a.dataset.v)) })
     }
-    app.innerHTML = `<h1>Training videos</h1><div class="bar"><input id="q" type="search" placeholder="Search videos or trainers"><select id="c"><option value="">All topics</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></div><p class="muted small" id="n"></p><div id="list" class="grid"></div>`
+    app.innerHTML = `<h1>Training videos</h1><div class="bar"><input id="q" type="search" placeholder="Search videos or trainers"><select id="c"><option value="">All topics</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></div><p class="muted small" id="n"></p><div id="list" class="grid"></div><dialog id="vd" class="vd"><div class="vh"><b id="vt"></b><button class="ghost" id="vx" aria-label="Close">✕</button></div><div class="vf" id="vf"></div><p id="vdesc" style="white-space:pre-wrap"></p><p><a class="btn" id="vyt" target="_blank" rel="noopener">▶ Watch on YouTube</a></p></dialog>`
+    const vd = document.getElementById('vd')
+    const play = v => { if (!v) return; document.getElementById('vt').textContent = v.title; document.getElementById('vdesc').textContent = v.description || ''; document.getElementById('vyt').href = safeUrl(v.youtube_url); document.getElementById('vf').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.youtube_id)}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(v.title)}"></iframe>`; vd.showModal() }
+    const stop = () => { document.getElementById('vf').innerHTML = '' }
+    document.getElementById('vx').onclick = () => vd.close(); vd.addEventListener('close', stop); vd.addEventListener('click', e => { if (e.target === vd) vd.close() })
     document.getElementById('q').oninput = draw; document.getElementById('c').onchange = draw; draw()
   },
 
