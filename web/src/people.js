@@ -68,9 +68,9 @@ export async function renderMe(c) {
     <form class="card" id="f" style="max-width:760px">
       <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div class="ph2" id="pv" style="width:110px;height:110px;border-radius:50%;overflow:hidden;background:#e9e5de;display:grid;place-items:center;font-weight:800;font-size:32px;color:#a39f95">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>
         <div><label style="margin-top:0">Photo</label><input type="file" id="file" accept="image/jpeg,image/png,image/webp"><p class="muted small" style="margin:6px 0 0">A clear head-and-shoulders picture works best.</p></div></div>
-      <label>Name</label><input value="${esc(a.first_name)} ${esc(a.last_name)}" disabled><p class="muted small">Your title: <b>${esc(a.job_title || 'none yet')}</b>${list(a.certifications).length ? ' · Certifications: <b>' + list(a.certifications).map(esc).join(', ') + '</b>' : ''}. The office assigns these.</p>
+      <label>Name</label><input value="${esc(a.first_name)} ${esc(a.last_name)}" disabled><p class="muted small">Your title: <b>${esc(a.job_title || 'none yet')}</b>${list(a.certifications).length ? ' · Certifications: <b>' + list(a.certifications).map(esc).join(', ') + '</b>' : ''}${list(a.designations).length ? ' · Designations: <b>' + list(a.designations).map(esc).join(', ') + '</b>' : ''}. The office assigns these. Ask the front desk to change them.</p>
       ${f('phone', 'Phone')}<label>About me</label><textarea name="bio" rows="5">${esc(a.bio || '')}</textarea>${f('website', 'Website', 'https://…')}
-      ${ar('languages', 'Languages', 'English, Spanish')}${ar('specialties', 'Specialties', 'First-time buyers, luxury')}${ar('designations', 'Designations', 'ABR, CRS')}
+      ${ar('languages', 'Languages', 'English, Spanish')}${ar('specialties', 'Specialties', 'First-time buyers, luxury')}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px">${f('region', 'Region')}${f('city', 'City')}${f('zip', 'Zip code')}</div>
       ${SOC.map(([k, l]) => f(k, l + ' link', 'https://…')).join('')}
       <label><input type="checkbox" name="show" style="width:auto" ${a.show_in_directory === false ? '' : 'checked'}> Show my card in the Agent Directory</label>
@@ -88,7 +88,7 @@ export async function renderMe(c) {
   }
   document.getElementById('f').onsubmit = async ev => {
     ev.preventDefault(); const v = Object.fromEntries(new FormData(ev.target)); const url = s => { s = (s || '').trim(); return !s ? null : /^https?:\/\//i.test(s) ? s : 'https://' + s }
-    const row = { phone: v.phone || null, bio: v.bio || null, website: url(v.website), languages: splitCsv(v.languages), specialties: splitCsv(v.specialties), designations: splitCsv(v.designations), region: v.region || null, city: v.city || null, zip: v.zip || null, show_in_directory: !!v.show }
+    const row = { phone: v.phone || null, bio: v.bio || null, website: url(v.website), languages: splitCsv(v.languages), specialties: splitCsv(v.specialties), region: v.region || null, city: v.city || null, zip: v.zip || null, show_in_directory: !!v.show }
     SOC.forEach(([k]) => { row[k] = url(v[k]) })
     const { error } = await sb.from('contacts').update(row).eq('id', me.id); error ? msg(error.message, 1) : msg('Saved. Your card is up to date.')
   }

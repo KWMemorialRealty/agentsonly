@@ -197,9 +197,10 @@ const routes = {
     app.innerHTML = `<div class="hello"><div class="date">${d(new Date(), { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>${greet()}${me?.first_name ? ', ' + esc(me.first_name) : ''}!</h1></div>
       ${open ? `<div class="search">${ic('search')}<input id="gs" type="search" placeholder="Search events, videos, partners, forms and links…" autocomplete="off"><div id="gsr" class="sres" hidden></div></div>` : ''}
       ${open ? (me ? '' : '<div class="card"><b>Preview.</b> This is a look at the new agent hub. Real sign-in and personal data are switched on later.</div>') : '<div class="card"><b>Agents:</b> <a href="#/login"><u>sign in</u></a> to open the whole hub. Events below are open to everyone.</div>'}
+      ${open ? `<div class="tiles" style="margin-bottom:26px">${sorted.map(t => tileHtml(t, p.includes(t[0]))).join('')}</div>` : ''}
       <div class="hero">${card}${open ? await todayStrip(true) : '<div></div>'}</div>
       ${feat.length ? `<h2>Upcoming events <a href="#/events">See all</a></h2><div class="evcards">${feat.map(evCard).join('')}</div>` : ''}
-      ${open ? `<h2>Jump to</h2><div class="tiles">${sorted.map(t => tileHtml(t, p.includes(t[0]))).join('')}</div><p class="muted small">Tap ★ on any tile to keep it at the top.</p>` : ''}`
+`
     wireHub()
   },
 
@@ -312,11 +313,13 @@ const routes = {
     const today = d(new Date(), { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/(\d+)\/(\d+)\/(\d+)/, '$3-$1-$2')
     app.innerHTML = `<div class="ph"><div><h1>Reserve</h1><p class="sub">Pick a room, choose a time, done. Open Monday to Friday, 8:30 AM to 5:30 PM.</p></div></div>${!me ? lockedNote('You can browse the rooms here; booking opens after sign-in.') : ''}
       <div class="evcards">${(rooms || []).map(r => `<div class="ev"><div class="im">${r.image_url ? `<img src="${esc(r.image_url)}" alt="" loading="lazy">` : ''}</div><div class="bd"><b>${esc(r.name)}</b><span class="muted small">${r.default_minutes >= 60 ? r.default_minutes / 60 + ' hr' : r.default_minutes + ' min'} booking</span>${me ? `<br><button data-book="${r.id}" style="margin-top:8px">Book</button>` : ''}</div></div>`).join('') || empty('Rooms will be added soon.')}</div>
-      <dialog id="dlg"><form class="pm" id="f" style="text-align:left"><h2 id="rt" style="display:block;margin:0 0 8px"></h2><input type="hidden" name="room"><label>What for?</label><input name="title" required placeholder="Listing appointment, client meeting…"><label>Date</label><input type="date" name="day" required min="${today}" value="${today}">
+      <dialog id="dlg"><form class="pm" id="f" style="text-align:left"><h2 id="rt" style="display:block;margin:0 0 8px"></h2><input type="hidden" name="room"><div id="forwrap" hidden><label>Book for (team member)</label><input id="who" list="whol" placeholder="Start typing a name, or leave blank for yourself" autocomplete="off"><datalist id="whol"></datalist></div><label>Date</label><input type="date" name="day" required min="${today}" value="${today}">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><label>Start</label><input type="time" name="start" required min="08:30" max="17:30" step="900"></div><div><label>Length</label><select name="len">${[[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']].map(([m, l]) => `<option value="${m}">${l}</option>`).join('')}</select></div></div>
         <p><button>Book it</button> <button type="button" class="ghost" id="cl">Cancel</button></p><p id="msg"></p></form></dialog>
-      <h2>Upcoming bookings</h2>${mine.map(({ b, r: [s, e] }) => `<div class="tl"><time>${fFull(s)}<br>to ${fTime(e)}</time><div><b>${esc(b.title)}</b><br><span class="muted small">${esc(rn[b.room_id] || '')}${me && b.contact_id === me.id ? ' · yours' : ''}</span>${me && b.contact_id === me.id ? ` <button class="ghost" data-x="${b.id}">Cancel</button>` : ''}</div></div>`).join('') || empty('No bookings yet.')}`
+      <h2>Upcoming bookings</h2>${mine.map(({ b, r: [s, e] }) => `<div class="tl"><time>${fFull(s)}<br>to ${fTime(e)}</time><div><b>${esc(b.title)}</b><br><span class="muted small">${esc(rn[b.room_id] || '')}${me && b.contact_id === me.id ? ' · yours' : ''}</span>${me ? ` <button class="ghost" data-x="${b.id}" ${b.contact_id === me.id ? '' : 'hidden'}>Cancel</button>` : ''}</div></div>`).join('') || empty('No bookings yet.')}`
     const dlg = document.getElementById('dlg'), f = document.getElementById('f')
+    let people = []
+    if (me) sb.rpc('is_admin').then(async ({ data: ok }) => { if (!ok) return; const { data } = await sb.from('contacts').select('id,first_name,last_name').eq('label', 'active_agent').order('last_name').limit(2000); people = data || []; document.getElementById('whol').innerHTML = people.map(p => `<option value="${esc(p.first_name + ' ' + p.last_name)}"></option>`).join(''); document.getElementById('forwrap').hidden = false; document.querySelectorAll('[data-x]').forEach(x => { x.hidden = false }) })
     document.querySelectorAll('[data-book]').forEach(b => b.onclick = () => { const r = rooms.find(x => x.id === b.dataset.book); f.room.value = r.id; document.getElementById('rt').textContent = r.name; f.len.value = String(r.default_minutes); document.getElementById('msg').textContent = ''; dlg.showModal() })
     document.getElementById('cl').onclick = () => dlg.close()
     document.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { if (!confirm('Cancel this booking?')) return; await sb.from('bookings').update({ status: 'canceled' }).eq('id', b.dataset.x); routes.reserve() })
@@ -324,7 +327,9 @@ const routes = {
       ev.preventDefault(); const v = Object.fromEntries(new FormData(f)); const m = document.getElementById('msg')
       const s = new Date(`${v.day}T${v.start}`), e = new Date(s.getTime() + v.len * 60000)
       if (s < new Date()) { m.className = 'err'; m.textContent = 'That time has already passed.'; return }
-      const { error } = await sb.from('bookings').insert({ room_id: v.room, contact_id: me.id, title: v.title, during: `[${s.toISOString()},${e.toISOString()})`, status: 'confirmed' })
+      const who = (document.getElementById('who')?.value || '').trim().toLowerCase(); let owner = me
+      if (who) { owner = people.find(p => `${p.first_name} ${p.last_name}`.toLowerCase() === who); if (!owner) { m.className = 'err'; m.textContent = 'Pick a name from the list.'; return } }
+      const { error } = await sb.from('bookings').insert({ room_id: v.room, contact_id: owner.id, title: `${owner.first_name} ${owner.last_name}`, during: `[${s.toISOString()},${e.toISOString()})`, status: 'confirmed' })
       if (error) { m.className = 'err'; m.textContent = /overlap|exclusion/i.test(error.message) ? 'That room is already booked for part of that time.' : error.message } else routes.reserve()
     }
   },
