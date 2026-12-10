@@ -50,7 +50,7 @@ const MENU = [
   ['Command', 'https://agent.kw.com', null],
   ['Reserve', '#/reserve', null],
   ['Resources', null, [
-    ['Canva', 'https://canva.kw.com'], ['Contract Hotline', 'tel:+12814080214', '281-408-0214'], ['Courses', '#/wall/Training and classes'], ['Culture', '#/page/culture'],
+    ['Canva', 'https://canva.kw.com'], ['Contract Hotline', 'tel:+12814080214', '281-408-0214'], ['Courses', '#/courses'], ['Culture', '#/page/culture'],
     ['KW MAC', '#/page/kwmac'], ['MVVBP', '#/page/mvvbp'], ['Open House Exchange', '#/openhouses'], ['Exclusives', '#/offmarket', 'Off-market listings'],
     ['Resource Page', '#/wall'], ['Road Map', '#/page/roadmap'], ['Safety', '#/page/safety'], ['Training Videos', '#/videos']]],
   ['Office', null, [
@@ -64,7 +64,7 @@ const lk = (t, h, sub) => `<a href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="
 const TILES = [
   ['Agents', '#/agents', 'agents'], ['Reserve', '#/reserve', 'reserve'], ['Calendar', '#/calendar', 'calendar'], ['Events', '#/events', 'events'],
   ['Command', 'https://agent.kw.com', 'command'], ['Exclusives', '#/offmarket', 'exclusives'], ['Open Houses', '#/openhouses', 'oh'], ['Preferred Partners', '#/partners', 'handshake'],
-  ['Training Videos', '#/videos', 'play'], ['Classes', '#/wall/Training and classes', 'school'], ['Get Paid', '#/wall/Listings and transactions', 'pay'], ['Compliance', '#/wall/Contracts and compliance', 'shield'],
+  ['Training Videos', '#/videos', 'play'], ['Courses', '#/courses', 'school'], ['Get Paid', '#/wall/Listings and transactions', 'pay'], ['Compliance', '#/wall/Contracts and compliance', 'shield'],
   ['Tech Help', '#/wall/Tech help', 'tech'], ['Office', '#/page/office', 'office'], ['Resources', '#/wall', 'resources'], ['Community', '#/wall/Community and social', 'group'],
 ]
 
@@ -294,6 +294,9 @@ const routes = {
       error ? msg('That email is not on the active agent list. Please contact the front desk.', 1) : msg('Check your email for your sign-in link.')
     }
   },
+
+  async courses() { const m = await import('./courses.js'); return m.renderCourses(ctx()) },
+  async course(id) { const m = await import('./courses.js'); return m.renderCourse(ctx(), id) },
 
   async agents() { const m = await import('./people.js'); return m.renderAgents(ctx()) },
   async me() { const m = await import('./people.js'); return m.renderMe(ctx()) },
