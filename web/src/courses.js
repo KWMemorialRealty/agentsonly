@@ -1,7 +1,7 @@
 // Courses: programs with sections and steps (videos, text), progress saved per agent.
 const ytId = u => (/(?:youtu\.be\/|v=|embed\/)([\w-]{11})/.exec(u || '') || [])[1]
 const player = (esc, safeUrl, u) => {
-  if (!u) return '<p class="muted">The video for this lesson is being moved over from the old site and will appear here soon.</p>'
+  if (!u) return '<p class="muted">The video for this lesson is coming soon.</p>'
   const y = ytId(u); if (y) return `<div style="aspect-ratio:16/9"><iframe src="https://www.youtube-nocookie.com/embed/${y}" style="width:100%;height:100%;border:0;border-radius:14px" allowfullscreen loading="lazy"></iframe></div>`
   return /\.(mp4|webm|mov)(\?|$)/i.test(u) ? `<video src="${esc(safeUrl(u))}" controls style="width:100%;border-radius:14px"></video>` : `<a class="btn" href="${esc(safeUrl(u))}" target="_blank" rel="noopener">Open lesson</a>`
 }
@@ -35,7 +35,7 @@ export async function renderCourse(c, id) {
     <style>@media(max-width:800px){.cgrid{grid-template-columns:1fr!important}}</style>`
   const show = sid => {
     const x = steps.find(s => s.id === sid); const i = steps.indexOf(x), nx = steps[i + 1]
-    document.getElementById('stage').innerHTML = `<h3 style="margin-top:0">${esc(x.title)}</h3>${player(esc, safeUrl, x.video_url)}${x.body ? `<p style="margin-top:14px">${esc(x.body).replace(/\n/g, '<br>')}</p>` : ''}
+    document.getElementById('stage').innerHTML = `<h3 style="margin-top:0">${esc(x.title)}</h3>${x.video_url || !x.body ? player(esc, safeUrl, x.video_url) : ''}${x.body ? `<p style="margin-top:14px">${esc(x.body).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener"><u>$1</u></a>').replace(/\n/g, '<br>')}</p>` : ''}
       <p style="margin-top:14px">${me ? `<button id="mk">${done.has(x.id) ? 'Mark as not done' : 'Mark complete'}</button> ` : ''}${nx ? `<button class="ghost" data-step="${nx.id}">Next: ${esc(nx.title)}</button>` : ''}</p>`
     wire(); document.getElementById('stage').scrollIntoView({ behavior: 'smooth', block: 'start' })
     document.getElementById('mk')?.addEventListener('click', async () => {
