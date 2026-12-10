@@ -92,7 +92,7 @@ async function refresh() {
   document.getElementById('tabbar').innerHTML = tab('#/', 'Home', 'home') + tab('#/calendar', 'Calendar', 'calendar') + tab('#/reserve', 'Reserve', 'reserve') + tab('#/agents', 'Agents', 'agents') + (me ? tab('#/me', 'Me', 'user') : tab('#/login', 'Sign in', 'user'))
   document.getElementById('out')?.addEventListener('click', async e => { e.preventDefault(); await sb.auth.signOut(); location.hash = '#/' })
   document.getElementById('sbtn')?.addEventListener('click', () => { location.hash = '#/'; setTimeout(() => document.getElementById('gs')?.focus(), 250) })
-  if (me) sb.rpc('is_admin').then(({ data: ok }) => { if (ok) document.getElementById('menu').insertAdjacentHTML('beforeend', '<div class="mi"><a href="#/admin">Admin</a></div>') })
+  if (me) sb.rpc('is_admin').then(({ data: ok }) => { if (ok && !document.querySelector('#menu a[href="#/admin"]')) document.getElementById('menu').insertAdjacentHTML('beforeend', '<div class="mi"><a href="#/admin">Admin</a></div>') })
 }
 const drawer = document.getElementById('drawer')
 document.getElementById('burger').onclick = () => drawer.classList.add('open')
@@ -316,10 +316,10 @@ const routes = {
     const parse = s => { const m = /[\[(]"?([^,"]+)"?,"?([^,")\]]+)/.exec(s); return m ? [m[1], m[2]] : [] }
     const mine = (bk || []).map(b => ({ b, r: parse(b.during) })).filter(({ r }) => r[1] && new Date(r[1]) > new Date()).sort((x, y) => new Date(x.r[0]) - new Date(y.r[0]))
     const today = d(new Date(), { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/(\d+)\/(\d+)\/(\d+)/, '$3-$1-$2')
-    app.innerHTML = `<div class="ph"><div><h1>Reserve</h1><p class="sub">Pick a room, choose a time, done. Open Monday to Friday, 8:30 AM to 5:30 PM.</p></div></div>${!me ? lockedNote('You can browse the rooms here; booking opens after sign-in.') : ''}
+    app.innerHTML = `<div class="ph"><div><h1>Reserve</h1><p class="sub">Pick a room, choose a time, done. Book any day, any time.</p></div></div>${!me ? lockedNote('You can browse the rooms here; booking opens after sign-in.') : ''}
       <div class="evcards">${(rooms || []).map(r => `<div class="ev"><div class="im">${r.image_url ? `<img src="${esc(r.image_url)}" alt="" loading="lazy">` : ''}</div><div class="bd"><b>${esc(r.name)}</b><span class="muted small">${r.default_minutes >= 60 ? r.default_minutes / 60 + ' hr' : r.default_minutes + ' min'} booking</span>${me ? `<br><button data-book="${r.id}" style="margin-top:8px">Book</button>` : ''}</div></div>`).join('') || empty('Rooms will be added soon.')}</div>
       <dialog id="dlg"><form class="pm" id="f" style="text-align:left"><h2 id="rt" style="display:block;margin:0 0 8px"></h2><input type="hidden" name="room"><p class="small" id="bas" style="background:#f6f6f6;border-radius:8px;padding:8px 10px;margin:0 0 8px"></p><div id="forwrap" hidden><label>Book for (team member)</label><input id="who" list="whol" placeholder="Start typing a name, or leave blank for yourself" autocomplete="off"><datalist id="whol"></datalist></div><label>Date</label><input type="date" name="day" required min="${today}" value="${today}">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><label>Start</label><select name="start" required>${(()=>{const o=[];for(let m=8*60+30;m<=17*60+30;m+=15){const h=Math.floor(m/60),n=m%60;o.push(`<option value="${String(h).padStart(2,'0')}:${String(n).padStart(2,'0')}">${h>12?h-12:h}:${String(n).padStart(2,'0')} ${h>=12?'PM':'AM'}</option>`)}return o.join('')})()}</select></div><div><label>Length</label><select name="len">${[[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']].map(([m, l]) => `<option value="${m}">${l}</option>`).join('')}</select></div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><label>Start</label><div style="display:flex;gap:6px"><select name="h" required aria-label="Hour">${[12,1,2,3,4,5,6,7,8,9,10,11].map(h => `<option ${h === 9 ? 'selected' : ''}>${h}</option>`).join('')}</select><select name="mi" aria-label="Minute">${['00','15','30','45'].map(m => `<option>${m}</option>`).join('')}</select><select name="ap" aria-label="AM or PM"><option>AM</option><option>PM</option></select></div></div><div><label>Length</label><select name="len">${[[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']].map(([m, l]) => `<option value="${m}">${l}</option>`).join('')}</select></div></div>
         <p><button>Book it</button> <button type="button" class="ghost" id="cl">Cancel</button></p><p id="msg"></p></form></dialog>
       <h2>Upcoming bookings</h2>${mine.map(({ b, r: [s, e] }) => `<div class="tl"><time>${fFull(s)}<br>to ${fTime(e)}</time><div><b>${esc(b.title)}</b><br><span class="muted small">${esc(rn[b.room_id] || '')}${me && b.contact_id === me.id ? ' · yours' : ''}</span>${me ? ` <button class="ghost" data-x="${b.id}" ${b.contact_id === me.id ? '' : 'hidden'}>Cancel</button>` : ''}</div></div>`).join('') || empty('No bookings yet.')}`
     const dlg = document.getElementById('dlg'), f = document.getElementById('f')
@@ -332,15 +332,15 @@ const routes = {
     document.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { if (!confirm('Cancel this booking?')) return; await sb.from('bookings').update({ status: 'canceled' }).eq('id', b.dataset.x); routes.reserve() })
     f.onsubmit = async ev => {
       ev.preventDefault(); const v = Object.fromEntries(new FormData(f)); const m = document.getElementById('msg')
-      const s = new Date(`${v.day}T${v.start}`), e = new Date(s.getTime() + v.len * 60000)
+      const hh = (+v.h % 12) + (v.ap === 'PM' ? 12 : 0), s = new Date(`${v.day}T${String(hh).padStart(2, '0')}:${v.mi}`), e = new Date(s.getTime() + v.len * 60000)
       if (s < new Date()) { m.className = 'err'; m.textContent = 'That time has already passed.'; return }
       const who = (document.getElementById('who')?.value || '').trim().toLowerCase(); let owner = me
       if (who) { owner = people.find(p => `${p.first_name} ${p.last_name}`.toLowerCase() === who); if (!owner) { m.className = 'err'; m.textContent = 'Pick a name from the list.'; return } }
       const { error } = await sb.from('bookings').insert({ room_id: v.room, contact_id: owner.id, title: `${owner.first_name} ${owner.last_name}`, during: `[${s.toISOString()},${e.toISOString()})`, status: 'confirmed' })
       if (error) { m.className = 'err'; m.textContent = /overlap|exclusion/i.test(error.message) ? 'That room is already booked for part of that time.' : error.message } else {
         dlg.close(); const rm = rooms.find(x => x.id === v.room)
-        const cf = document.createElement('dialog'); cf.className = 'cfm'
-        cf.innerHTML = `<div style="text-align:center;padding:12px 8px;max-width:360px"><div style="width:72px;height:72px;border-radius:50%;background:#1a8f3c;color:#fff;font-size:44px;line-height:72px;margin:0 auto 12px">✓</div><h2 style="margin:0 0 6px">You're booked!</h2><p style="font-size:18px;margin:6px 0"><b>${esc(rm?.name || 'Room')}</b></p><p style="margin:4px 0">${esc(fFull(s.toISOString()))}<br>to ${esc(fTime(e.toISOString()))}</p><p class="muted small">Booked for ${esc(owner.first_name + ' ' + owner.last_name)}</p><p><button id="cfok">Done</button></p></div>`
+        const cf = document.createElement('dialog'); cf.className = 'cfm'; cf.style.cssText = 'border:0;border-radius:16px;padding:20px;text-align:center;width:min(92vw,380px)'
+        cf.innerHTML = `<div style="text-align:center"><div style="width:72px;height:72px;border-radius:50%;background:#1a8f3c;color:#fff;font-size:44px;line-height:72px;margin:0 auto 12px">✓</div><h2 style="display:block;margin:0 0 6px;text-align:center">You're booked!</h2><p style="font-size:18px;margin:6px 0"><b>${esc(rm?.name || 'Room')}</b></p><p style="margin:4px 0">${esc(fFull(s.toISOString()))}<br>to ${esc(fTime(e.toISOString()))}</p><p class="muted small">Booked for ${esc(owner.first_name + ' ' + owner.last_name)}</p><p><button id="cfok">Done</button></p></div>`
         document.body.appendChild(cf); cf.showModal(); document.getElementById('cfok').onclick = () => { cf.remove(); routes.reserve() }; cf.addEventListener('close', () => { cf.remove(); routes.reserve() })
       }
     }
@@ -366,19 +366,29 @@ const routes = {
     if (!need()) return
     const { data } = await sb.from('training_videos').select('title,description,youtube_id,youtube_url,thumbnail_url,category,tags,published_at').eq('active', true).order('published_at', { ascending: false }).limit(500)
     const cats = [...new Set((data || []).map(v => v.category).filter(Boolean))].sort()
+    const DATE = /\s*[-–,]?\s*(\(?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d{1,2},? \d{4}\)?|\d{1,2}\/\d{1,2}\/\d{2,4})\s*$/i
+    const baseOf = t => (t || '').replace(DATE, '').trim()
+    const cnt = {}, pre = {}; (data || []).forEach(v => { const b = baseOf(v.title); cnt[b] = (cnt[b] || 0) + 1; const p = b.split(':')[0].trim(); pre[p] = (pre[p] || 0) + 1 })
+    ;(data || []).forEach(v => { const b = baseOf(v.title), p = b.split(':')[0].trim(); v.series = pre[p] >= 3 ? p : cnt[b] >= 2 ? b : '' ; v.year = new Date(v.published_at).getFullYear() })
+    const series = Object.entries((data || []).reduce((m, v) => (v.series && (m[v.series] = (m[v.series] || 0) + 1), m), {})).sort((x, y) => y[1] - x[1])
+    const years = [...new Set((data || []).map(v => v.year))].sort((x, y) => y - x)
     const draw = () => {
-      const q = document.getElementById('q').value.toLowerCase(), c = document.getElementById('c').value
-      const r = (data || []).filter(v => (!c || v.category === c) && (!q || `${v.title} ${(v.tags || []).join(' ')}`.toLowerCase().includes(q)))
-      document.getElementById('list').innerHTML = r.slice(0, 120).map(v => `<a class="card" href="#" data-v="${esc(v.youtube_id || '')}"><img class="th" loading="lazy" src="${esc(v.thumbnail_url)}" alt=""><b>${esc(v.title)}</b><br><span class="tag">${esc(v.category || '')}</span> <span class="muted small">${fDay(v.published_at)}</span></a>`).join('') || empty('No videos match.')
-      document.getElementById('n').textContent = `${r.length} videos`
+      const q = document.getElementById('q').value.toLowerCase(), c = document.getElementById('c').value, sr = document.getElementById('sr').value, yr = document.getElementById('yr').value, so = document.getElementById('so').value
+      const r = (data || []).filter(v => (!c || v.category === c) && (!sr || v.series === sr) && (!yr || String(v.year) === yr) && (!q || `${v.title} ${v.description || ''} ${(v.tags || []).join(' ')}`.toLowerCase().includes(q)))
+      r.sort((x, y) => so === 'old' ? new Date(x.published_at) - new Date(y.published_at) : so === 'az' ? x.title.localeCompare(y.title) : new Date(y.published_at) - new Date(x.published_at))
+      document.querySelectorAll('[data-sc]').forEach(b => b.classList.toggle('on', b.dataset.sc === sr))
+      document.getElementById('list').innerHTML = r.slice(0, 120).map(v => `<a class="card" href="#" data-v="${esc(v.youtube_id || '')}"><img class="th" loading="lazy" src="${esc(v.thumbnail_url)}" alt=""><b>${esc(v.title)}</b><br><span class="tag">${esc(v.category || '')}</span> <span class="muted small">${fDay(v.published_at)}</span></a>`).join('') || empty('No videos match. Try clearing a filter.')
+      document.getElementById('n').textContent = `${r.length} video${r.length === 1 ? '' : 's'}${r.length > 120 ? ' (showing the newest 120, narrow it down)' : ''}`
       document.querySelectorAll('[data-v]').forEach(a => a.onclick = e => { e.preventDefault(); play((data || []).find(v => v.youtube_id === a.dataset.v)) })
     }
-    app.innerHTML = `<h1>Training videos</h1><div class="bar"><input id="q" type="search" placeholder="Search videos or trainers"><select id="c"><option value="">All topics</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></div><p class="muted small" id="n"></p><div id="list" class="grid"></div><dialog id="vd" class="vd"><div class="vh"><b id="vt"></b><button class="ghost" id="vx" aria-label="Close">✕</button></div><div class="vf" id="vf"></div><p id="vdesc" style="white-space:pre-wrap"></p><p><a class="btn" id="vyt" target="_blank" rel="noopener">▶ Watch on YouTube</a></p></dialog>`
+    app.innerHTML = `<h1>Training videos</h1><div class="chips" style="margin-bottom:8px"><button class="chip on" data-sc="">All</button>${series.slice(0, 6).map(([k, n]) => `<button class="chip" data-sc="${esc(k)}">${esc(k)} · ${n}</button>`).join('')}</div><div class="bar"><input id="q" type="search" placeholder="Search titles, trainers, descriptions"><select id="c" aria-label="Topic"><option value="">All topics</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select><select id="sr" aria-label="Series"><option value="">All series</option>${series.map(([k, n]) => `<option value="${esc(k)}">${esc(k)} (${n})</option>`).join('')}</select><select id="yr" aria-label="Year"><option value="">Any year</option>${years.map(y => `<option>${y}</option>`).join('')}</select><select id="so" aria-label="Sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="az">A to Z</option></select></div><p class="muted small" id="n"></p><div id="list" class="grid"></div><dialog id="vd" class="vd"><div class="vh"><b id="vt"></b><button class="ghost" id="vx" aria-label="Close">✕</button></div><div class="vf" id="vf"></div><p id="vdesc" style="white-space:pre-wrap"></p><p><a class="btn" id="vyt" target="_blank" rel="noopener">▶ Watch on YouTube</a></p></dialog>`
     const vd = document.getElementById('vd')
     const play = v => { if (!v) return; document.getElementById('vt').textContent = v.title; document.getElementById('vdesc').textContent = v.description || ''; document.getElementById('vyt').href = safeUrl(v.youtube_url); document.getElementById('vf').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(v.youtube_id)}?autoplay=1&rel=0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="${esc(v.title)}"></iframe>`; vd.showModal() }
     const stop = () => { document.getElementById('vf').innerHTML = '' }
     document.getElementById('vx').onclick = () => vd.close(); vd.addEventListener('close', stop); vd.addEventListener('click', e => { if (e.target === vd) vd.close() })
-    document.getElementById('q').oninput = draw; document.getElementById('c').onchange = draw; draw()
+    document.getElementById('q').oninput = draw; ;['c', 'sr', 'yr', 'so'].forEach(i => { document.getElementById(i).onchange = draw })
+    document.querySelectorAll('[data-sc]').forEach(b => b.onclick = () => { document.getElementById('sr').value = b.dataset.sc; draw() })
+    draw()
   },
 
 

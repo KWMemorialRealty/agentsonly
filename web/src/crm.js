@@ -40,7 +40,7 @@ export async function renderAgentRecord(ctx, id, back) {
   const cer = (opts || []).filter(o => o.kind === 'certification'), des = (opts || []).filter(o => o.kind === 'designation')
   const f = (k, l, t = 'text') => `<div><label>${l}</label><input name="${k}" type="${t}" value="${esc(Array.isArray(a[k]) ? a[k].join(', ') : a[k] || '')}"></div>`
   const chk = (n, list, have) => `<div class="chips">${list.map(o => `<label class="chip" style="margin:0"><input type="checkbox" name="${n}" value="${esc(o.name)}" style="width:auto;padding:0" ${(have || []).includes(o.name) ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</div>`
-  app.innerHTML = back + `<h1>${esc(a.first_name)} ${esc(a.last_name)}</h1><p class="muted">${esc(a.label.replace('_', ' '))}${a.claimed_at ? '' : ' · has not signed in yet'}</p>
+  app.innerHTML = back + `<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div id="pv" style="width:96px;height:96px;border-radius:50%;overflow:hidden;background:#e9e5de;display:grid;place-items:center;font-weight:800;font-size:28px;color:#a39f95">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div><div><label style="margin-top:0">Profile photo</label><input type="file" id="pfile" accept="image/*"><p class="muted small" id="pmsg" style="margin:4px 0 0"></p></div></div><h1>${esc(a.first_name)} ${esc(a.last_name)}</h1><p class="muted">${esc(a.label.replace('_', ' '))}${a.claimed_at ? '' : ' · has not signed in yet'}</p>
     <form class="card" id="rf" style="max-width:860px"><h3 style="margin-top:0">Profile</h3>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px">${f('first_name', 'First name')}${f('last_name', 'Last name')}${f('email', 'Email', 'email')}${f('phone', 'Phone')}${f('license_number', 'License number')}${f('job_title', 'Title')}${f('region', 'Region')}${f('city', 'City')}${f('zip', 'Zip')}${f('website', 'Website')}${f('languages', 'Languages (commas)')}${f('specialties', 'Specialties (commas)')}${f('linkedin', 'LinkedIn')}${f('facebook', 'Facebook')}${f('instagram', 'Instagram')}${f('tiktok', 'TikTok')}${f('youtube', 'YouTube')}</div>
       <label>About</label><textarea name="bio" rows="4">${esc(a.bio || '')}</textarea>
@@ -53,6 +53,7 @@ export async function renderAgentRecord(ctx, id, back) {
     <div class="card" style="max-width:860px"><h3 style="margin-top:0">Office notes <span class="muted small">(admins only)</span></h3><form id="nf"><textarea name="body" rows="2" required></textarea><p><button>Add note</button></p></form>${(notes || []).map(n => `<div class="tl"><time>${when(n.created_at)}</time><div>${esc(n.body)} <button class="ghost" data-nd="${n.id}">✕</button></div></div>`).join('')}</div>`
   const msg = (t, bad) => { const m = document.getElementById('msg'); m.textContent = t; m.className = bad ? 'err' : 'ok' }
   const again = () => renderAgentRecord(ctx, id, back)
+  document.getElementById('pfile').onchange = async e => { const file = e.target.files[0]; if (!file) return; const pm = document.getElementById('pmsg'); try { pm.textContent = 'Uploading…'; const blob = await resize(file); const path = `${id}/${Date.now()}.jpg`; const up = await sb.storage.from('agent-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: true }); if (up.error) throw up.error; const url = sb.storage.from('agent-photos').getPublicUrl(path).data.publicUrl; const r = await sb.from('contacts').update({ photo_url: url }).eq('id', id); if (r.error) throw r.error; document.getElementById('pv').innerHTML = `<img src="${esc(url)}" alt="" style="width:100%;height:100%;object-fit:cover">`; pm.textContent = 'Photo saved.' } catch (err) { pm.textContent = err.message } }
   document.getElementById('rf').onsubmit = async ev => {
     ev.preventDefault(); const fd = new FormData(ev.target), v = Object.fromEntries(fd), csv = s => (s || '').split(',').map(x => x.trim()).filter(Boolean), n = s => (s || '').trim() || null
     const row = { first_name: n(v.first_name), last_name: n(v.last_name), email: (v.email || '').toLowerCase().trim(), phone: n(v.phone), license_number: n(v.license_number), job_title: n(v.job_title), region: n(v.region), city: n(v.city), zip: n(v.zip), website: n(v.website), languages: csv(v.languages), specialties: csv(v.specialties), bio: n(v.bio), linkedin: n(v.linkedin), facebook: n(v.facebook), instagram: n(v.instagram), tiktok: n(v.tiktok), youtube: n(v.youtube), certifications: fd.getAll('cer'), designations: fd.getAll('des'), show_in_directory: !!v.show }
@@ -63,4 +64,15 @@ export async function renderAgentRecord(ctx, id, back) {
   document.querySelectorAll('[data-ad]').forEach(b => b.onclick = async () => { await sb.from('attendance').delete().eq('id', b.dataset.ad); again() })
   document.getElementById('nf').onsubmit = async ev => { ev.preventDefault(); await sb.from('contact_notes').insert({ contact_id: id, body: new FormData(ev.target).get('body'), created_by: ctx.me?.id }); again() }
   document.querySelectorAll('[data-nd]').forEach(b => b.onclick = async () => { await sb.from('contact_notes').delete().eq('id', b.dataset.nd); again() })
+}
+
+export function resize(file, max = 640) {
+  return new Promise((ok, no) => {
+    const img = new Image(); const url = URL.createObjectURL(file)
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s)
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); cv.toBlob(b => b ? ok(b) : no(new Error('Could not read that image.')), 'image/jpeg', 0.86)
+    }
+    img.onerror = () => no(new Error('That file is not a picture.')); img.src = url
+  })
 }

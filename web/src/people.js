@@ -47,18 +47,8 @@ export async function renderAgents(c) {
   draw()
 }
 
-function resize(file, max = 640) {
-  return new Promise((ok, no) => {
-    const img = new Image(); const url = URL.createObjectURL(file)
-    img.onload = () => {
-      const s = Math.min(1, max / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s)
-      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); cv.toBlob(b => b ? ok(b) : no(new Error('Could not read that image.')), 'image/jpeg', 0.86)
-    }
-    img.onerror = () => no(new Error('That file is not a picture.')); img.src = url
-  })
-}
 
-import { privateHtml, savePrivate, history } from './crm.js'
+import { privateHtml, savePrivate, history, resize } from './crm.js'
 
 export async function renderMe(c) {
   const { sb, app, esc, me, refresh } = c
@@ -71,7 +61,7 @@ export async function renderMe(c) {
   app.innerHTML = `<div class="ph"><div><h1>My Profile</h1><p class="sub">This is your card in the Agent Directory. Keep it current.</p></div><a class="btn ghost" href="#/agents">View directory</a></div>
     <form class="card" id="f" style="max-width:760px">
       <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div class="ph2" id="pv" style="width:110px;height:110px;border-radius:50%;overflow:hidden;background:#e9e5de;display:grid;place-items:center;font-weight:800;font-size:32px;color:#a39f95">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>
-        <div><label style="margin-top:0">Photo</label><input type="file" id="file" accept="image/jpeg,image/png,image/webp"><p class="muted small" style="margin:6px 0 0">A clear head-and-shoulders picture works best.</p></div></div>
+        <div><label style="margin-top:0">Photo</label><input type="file" id="file" accept="image/*"><p class="muted small" style="margin:6px 0 0">A clear head-and-shoulders picture works best.</p></div></div>
       <label>Name</label><input value="${esc(a.first_name)} ${esc(a.last_name)}" disabled><p class="muted small">Your title: <b>${esc(a.job_title || 'none yet')}</b>${list(a.certifications).length ? ' · Certifications: <b>' + list(a.certifications).map(esc).join(', ') + '</b>' : ''}${list(a.designations).length ? ' · Designations: <b>' + list(a.designations).map(esc).join(', ') + '</b>' : ''}. The office assigns these. Ask the front desk to change them.</p>
       ${f('phone', 'Phone')}<label>About me</label><textarea name="bio" rows="5">${esc(a.bio || '')}</textarea>${f('website', 'Website', 'https://…')}
       ${ar('languages', 'Languages', 'English, Spanish')}${ar('specialties', 'Specialties', 'First-time buyers, luxury')}
