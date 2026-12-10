@@ -42,3 +42,22 @@ img.th{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin-b
 .tl{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}.tl time{width:120px;flex:none;color:var(--mut);font-size:14px}
 .hello{text-align:center;padding:40px 10px}.hello img{max-width:360px;width:80%}
 .foot{text-align:center;color:var(--mut);font-size:12px;padding:18px}
+
+.search{position:relative;margin:0 0 18px}.search input{max-width:none;padding:14px 16px;font-size:17px;border-radius:14px;border:2px solid var(--ink)}
+.sres{position:absolute;left:0;right:0;top:100%;margin-top:6px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.12);z-index:8;max-height:70vh;overflow:auto;padding:6px 10px}
+.sres[hidden]{display:none}.sr a{display:block;padding:8px 6px;text-decoration:none;border-radius:8px}.sr a:hover{background:#f6f5f3}
+.lbl2{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--red);margin:10px 6px 2px}
+.today{background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px 16px}.trow{display:flex;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)}.trow:last-child{border:0}
+.trow time{width:78px;flex:none;color:var(--mut);font-size:14px}.trow.done{opacity:.45}.trow a{text-decoration:none}.trow a:hover{color:var(--red)}
+.tilewrap{position:relative}.tilewrap .tile{height:100%}.pin{position:absolute;top:6px;right:8px;background:none;color:#c9c9c9;padding:2px 6px;font-size:18px;border-radius:6px;line-height:1}
+.pin.on{color:var(--red)}.pin:hover{color:var(--red)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.chip{background:#fff;color:var(--ink);border:1px solid var(--ink);border-radius:99px;padding:7px 16px}.chip.on{background:var(--ink);color:#fff}
+.tabbar{display:none}
+@media(max-width:700px){
+ main{padding-bottom:90px}.tiles{grid-template-columns:repeat(2,1fr)}.tile{padding:20px 14px;font-size:15px;flex-direction:column;text-align:center;gap:8px}
+ .tile svg{width:32px;height:32px}.top nav{display:none}
+ .tabbar{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);z-index:9;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+ .tabbar a{flex:1;text-align:center;text-decoration:none;font-size:11px;letter-spacing:.04em;text-transform:uppercase;padding:6px 2px;color:var(--ink)}
+ .tabbar a svg{display:block;margin:0 auto 2px;width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6}.tabbar a.on{color:var(--red)}
+ .hero{gap:14px}.now{padding:20px}
+}
