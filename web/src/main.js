@@ -310,13 +310,8 @@ const routes = {
     const isAdm = me ? (await sb.rpc('is_admin')).data : false
     if (!pg && !isAdm) { app.innerHTML = `<div class="ph"><div><h1>${esc(PAGES[slug] || 'Page')}</h1></div></div><div class="card"><b>Nothing here yet.</b><p class="muted">Check back soon or <a href="#/"><u>go to the home page</u></a>.</p></div>`; return }
     const title = pg?.title || PAGES[slug] || slug
-    app.innerHTML = `<div class="ph"><div><h1>${esc(title)}</h1></div>${isAdm ? '<button class="ghost" id="pe">Edit this page</button>' : ''}</div><div class="prose" id="pb">${pg?.body || '<p class="muted">Empty page. Click Edit to add content.</p>'}</div>
-      <dialog id="ped" style="width:min(900px,96vw)"><form class="pm" id="pf" style="text-align:left"><h2 style="display:block;margin:0 0 6px">Edit ${esc(title)}</h2><label>Title</label><input name="title" required value="${esc(title)}"><label>Content (HTML)</label><textarea name="body" rows="18" style="font-family:monospace;font-size:12px"></textarea><p class="muted small">Use h2/h3 headings, p paragraphs, a links, img pictures. A button link: &lt;a class="btn" href="…"&gt;Label&lt;/a&gt;.</p><p><button>Save page</button> <button type="button" class="ghost" id="pc">Cancel</button></p><p id="pm"></p></form></dialog>`
-    if (isAdm) {
-      const dlg = document.getElementById('ped'), f = document.getElementById('pf'); f.body.value = pg?.body || ''
-      document.getElementById('pe').onclick = () => dlg.showModal(); document.getElementById('pc').onclick = () => dlg.close()
-      f.onsubmit = async ev => { ev.preventDefault(); const { error } = await sb.from('site_pages').upsert({ slug, title: f.title.value, body: f.body.value, updated_at: new Date().toISOString() }); error ? (document.getElementById('pm').textContent = error.message) : (dlg.close(), routes.page(slug)) }
-    }
+    app.innerHTML = `<div class="ph"><div><h1>${esc(title)}</h1></div></div><div class="prose" id="pb">${pg?.body || '<p class="muted">Nothing here yet.</p>'}</div>
+`
   },
 
 

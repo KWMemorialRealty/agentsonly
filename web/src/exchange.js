@@ -1,7 +1,9 @@
 // Open House Exchange: listing agents post open-house slots, other agents request to host,
 // the listing agent (or an approver they add) approves.
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const BANDS = [['$300K and under', 0, 300000], ['Over $300K – $399K', 300000, 400000], ['Over $400K – $499K', 400000, 500000], ['Over $500K – $999K', 500000, 1000000]]
+const SALE = [['$300K and under', 0, 300000], ['Over $300K – $399K', 300000, 400000], ['Over $400K – $499K', 400000, 500000], ['Over $500K – $999K', 500000, 1000000], ['$1M – $1.999M', 1000000, 2000000], ['$2M – $2.999M', 2000000, 3000000], ['$3M – $3.999M', 3000000, 4000000], ['$4M – $4.999M', 4000000, 5000000], ['$5M and higher', 5000000, 1e12]]
+const RENT = [['Under $900', 0, 900], ['$900 – $1,299', 900, 1300], ['$1,300 – $1,799', 1300, 1800], ['$1,800 – $2,499', 1800, 2500], ['$2,500 and above', 2500, 1e9]]
+const BANDS = [...SALE, ...RENT]
 const TZ = 'America/Chicago'
 const money = n => n == null ? '' : '$' + Math.round(n).toLocaleString('en-US')
 const chiIso = (day, h, m, ap) => { // wall-clock in Central -> ISO
@@ -37,7 +39,7 @@ export async function renderExchange(c, tab = 'board') {
     if (f.city && l.city !== f.city) return false
     if (f.zip && l.zip !== f.zip) return false
     if (f.day && !sl.some(s => d(s.starts_at, { weekday: 'long' }) === f.day)) return false
-    if (f.band) { const b = BANDS.find(x => x[0] === f.band); if (l.asking_price == null || l.asking_price < b[1] || l.asking_price >= b[2]) return false }
+    if (f.band) { const b = BANDS.find(x => x[0] === f.band); if (RENT.includes(b) !== !!l.is_rental || l.asking_price == null || l.asking_price < b[1] || l.asking_price >= b[2]) return false }
     if (f.vac && l.vacancy !== f.vac) return false
     if (f.gate && (f.gate === 'Yes') !== !!l.gated) return false
     if (f.st === 'needs' && !needsHost(l)) return false
@@ -77,7 +79,7 @@ export async function renderExchange(c, tab = 'board') {
   const board = () => {
     const rows = live.filter(filt)
     const cnt = { all: live.length, needs: live.filter(needsHost).length, pending: live.filter(l => (byL[l.id] || []).some(s => s.request_count > 0 && s.status === 'open')).length }
-    return `<div class="bar noprint" style="align-items:end">${[['ftype', 'Property type', ['For Sale', 'For Rent']], ['fcity', 'City', uniq(live.map(l => l.city))], ['fzip', 'ZIP Code', uniq(live.map(l => l.zip))], ['fday', 'Day of the week', DAYS.slice(1).concat(DAYS[0])], ['fband', 'Sale price', BANDS.map(b => b[0])], ['fvac', 'Vacancy', ['Occupied', 'Vacant']], ['fgate', 'Gated', ['No', 'Yes']]].map(([i, l, a]) => `<div style="flex:1;min-width:130px">${sel(i, l, a)}</div>`).join('')}<button class="ghost" id="clr">Clear filters</button></div>
+    return `<div class="bar noprint" style="align-items:end">${[['ftype', 'Property type', ['For Sale', 'For Rent']], ['fcity', 'City', uniq(live.map(l => l.city))], ['fzip', 'ZIP Code', uniq(live.map(l => l.zip))], ['fday', 'Day of the week', DAYS.slice(1).concat(DAYS[0])], ['fband', 'Price', (f.type === 'For Rent' ? RENT : f.type === 'For Sale' ? SALE : [...SALE, ...RENT]).map(b => b[0])], ['fvac', 'Vacancy', ['Occupied', 'Vacant']], ['fgate', 'Gated', ['No', 'Yes']]].map(([i, l, a]) => `<div style="flex:1;min-width:130px">${sel(i, l, a)}</div>`).join('')}<button class="ghost" id="clr">Clear filters</button></div>
       <div class="chips">${[['all', 'All', cnt.all], ['needs', 'Needs host', cnt.needs], ['pending', 'Pending', cnt.pending], ['mine', 'Mine', '']].map(([k, l, n]) => `<button class="chip ${f.st === k ? 'on' : ''}" data-st="${k}">${l}${n !== '' ? ' · ' + n : ''}</button>`).join('')}</div>
       <p class="muted small">${rows.length} listing${rows.length === 1 ? '' : 's'}</p>${rows.map(card).join('') || '<p class="muted">Nothing matches. Clear a filter or post an open house.</p>'}`
   }

@@ -126,7 +126,7 @@ dialog{border:0;border-radius:24px;padding:0;max-width:560px;width:calc(100% - 2
 .bar{display:flex;gap:8px;flex-wrap:wrap}.bar select,.bar input{flex:1 1 150px;min-width:0}
 .prose{max-width:860px}.prose h2{margin:26px 0 8px}.prose h3{margin:20px 0 6px}.prose p{line-height:1.6}.prose .eyebrow{color:var(--red,#b40101);font-weight:700;letter-spacing:.1em;font-size:13px}
 .pimg{display:block;max-width:100%;height:auto;margin:14px 0;border-radius:10px}
-.pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px;margin:14px 0}.pc{margin:0;text-align:center}.pc img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;background:#eee}.pc figcaption{display:flex;flex-direction:column;gap:2px;margin-top:6px;font-size:13px}.pc figcaption span{color:#666;font-size:12px}
+.pfigs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px;margin:14px 0;align-items:start}.pfig{margin:0;text-align:center}.pfig img{display:block;width:100%;aspect-ratio:1/1;object-fit:cover;object-position:top;border-radius:12px;background:#eee}.pfig figcaption{display:flex;flex-direction:column;gap:2px;margin-top:8px;font-size:14px;line-height:1.25}.pfig figcaption span{color:#666;font-size:12px}
 .linkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin:10px 0 18px}.linkgrid .card{margin:0;text-decoration:none;color:inherit}
 .kv p{margin:4px 0}.kv b{display:inline-block;min-width:170px}
 .ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:12px}

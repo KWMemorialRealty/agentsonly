@@ -5,7 +5,7 @@ export async function renderAdmin(ctx, tab = 'events') {
   const { sb, app, esc, me, fFull } = ctx
   const [{ data: isAdm }, { data: isSuper }, { data: isFull }] = await Promise.all([sb.rpc('is_admin'), sb.rpc('is_super_user'), sb.rpc('is_full_admin')])
   if (!me || !isAdm) { app.innerHTML = '<h1>Admin</h1><div class="card">This area is for office admins.</div>'; return }
-  const tabs = [['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Agents'], ['creds', 'Credentials'], ['courses', 'Courses'], ...(isSuper ? [['roles', 'Admins']] : [])]
+  const tabs = [['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Agents'], ['creds', 'Credentials'], ['courses', 'Courses'], ['pages', 'Pages'], ...(isSuper ? [['roles', 'Admins']] : [])]
   const head = `<h1>Admin</h1><div class="chips">${tabs.map(([k, l]) => `<a class="chip ${k === tab ? 'on' : ''}" href="#/admin/${k}">${l}</a>`).join('')}</div>`
   if (tab === 'agent') { const m = await import('./crm.js'); return m.renderAgentRecord(ctx, recId, `<p><a href="#/admin/agents">← All agents</a></p>`) }
   const msg = (t, bad) => { const m = document.getElementById('msg'); if (m) { m.textContent = t; m.className = bad ? 'err' : 'ok' } }
@@ -110,6 +110,18 @@ export async function renderAdmin(ctx, tab = 'events') {
       if (error) msg(/overlap|exclusion/i.test(error.message) ? 'That room is already booked for part of that time.' : error.message, true); else { dlg.close(); renderAdmin(ctx, 'bookings') } }
     document.querySelectorAll('[data-cx]').forEach(x => x.onclick = async () => { if (!confirm('Cancel this booking?')) return; await sb.from('bookings').update({ status: 'canceled' }).eq('id', x.dataset.cx); renderAdmin(ctx, 'bookings') })
     document.querySelectorAll('[data-del]').forEach(x => x.onclick = async () => { if (!confirm('Permanently delete this booking record?')) return; await sb.from('bookings').delete().eq('id', x.dataset.del); renderAdmin(ctx, 'bookings') })
+    return
+  }
+
+  if (tab === 'pages') {
+    const { data } = await sb.from('site_pages').select('slug,title,body,updated_at').order('title')
+    app.innerHTML = head + `<p class="muted">Edit the text pages (Leadership, Culture, Safety and so on). Content is HTML: h2/h3 headings, p paragraphs, a links, img pictures. A button is &lt;a class="btn" href="…"&gt;Label&lt;/a&gt;.</p>
+      ${(data || []).map(p => `<div class="tl"><time>${esc(p.slug)}</time><div><b>${esc(p.title)}</b><br><a href="#/page/${esc(p.slug)}"><u>View</u></a> <button class="ghost" data-pe="${esc(p.slug)}">Edit</button></div></div>`).join('')}
+      <dialog id="ped" style="width:min(900px,96vw)"><form class="pm" id="pf" style="text-align:left"><h2 style="display:block;margin:0 0 6px" id="pht"></h2><label>Title</label><input name="title" required><label>Content (HTML)</label><textarea name="body" rows="18" style="font-family:monospace;font-size:12px"></textarea><p><button>Save page</button> <button type="button" class="ghost" id="pc">Cancel</button></p><p id="msg"></p></form></dialog>`
+    const dlg = document.getElementById('ped'), f = document.getElementById('pf'); let cur = null
+    document.getElementById('pc').onclick = () => dlg.close()
+    document.querySelectorAll('[data-pe]').forEach(b => b.onclick = () => { cur = data.find(x => x.slug === b.dataset.pe); document.getElementById('pht').textContent = 'Edit ' + cur.title; f.title.value = cur.title; f.body.value = cur.body; document.getElementById('msg').textContent = ''; dlg.showModal() })
+    f.onsubmit = async ev => { ev.preventDefault(); const { error } = await sb.from('site_pages').update({ title: f.title.value, body: f.body.value, updated_at: new Date().toISOString() }).eq('slug', cur.slug); error ? msg(error.message, 1) : (dlg.close(), renderAdmin(ctx, 'pages')) }
     return
   }
 
