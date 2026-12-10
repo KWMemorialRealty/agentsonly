@@ -12,6 +12,7 @@ const fTime = x => d(x, { hour: 'numeric', minute: '2-digit' })
 const fFull = x => `${fDay(x)} · ${fTime(x)}`
 const dayKey = x => d(x, { year: 'numeric', month: '2-digit', day: '2-digit' })
 
+const PREVIEW = import.meta.env.VITE_PREVIEW === 'true'
 let session = null, me = null // me = contact row once signed in and claimed
 
 const ICON = {
@@ -46,8 +47,8 @@ async function refresh() {
     const { data: id, error } = await sb.rpc('claim_contact')
     if (!error && id) { const { data: c } = await sb.from('contacts').select('id,first_name,last_name,email,phone,photo_url').eq('id', id).maybeSingle(); me = c }
   }
-  const links = me
-    ? [['Calendar', '#/calendar'], ['Reserve', '#/reserve'], ['Agents', '#/agents'], ['Exclusives', '#/partners'], ['Videos', '#/videos']].map(([t, h]) => `<a href="${h}">${t}</a>`).join('') + '<button class="link" id="out">Sign out</button>'
+  const links = me || PREVIEW
+    ? [['Calendar', '#/calendar'], ['Reserve', '#/reserve'], ['Agents', '#/agents'], ['Exclusives', '#/partners'], ['Videos', '#/videos']].map(([t, h]) => `<a href="${h}">${t}</a>`).join('') + (me ? '<button class="link" id="out">Sign out</button>' : '<a href="#/login">Sign in</a>')
     : '<a href="#/calendar">Calendar</a><a href="#/login">Sign in</a>'
   nav.innerHTML = links
   document.getElementById('out')?.addEventListener('click', async () => { await sb.auth.signOut(); location.hash = '#/' })
@@ -57,7 +58,8 @@ const gate = () => {
   app.innerHTML = `<div class="hello"><img src="/logo.png" alt=""><h2>Members only</h2><p class="muted">This section is for KW Memorial agents.</p><a class="btn" href="#/login">Sign in</a></div>`
   return null
 }
-const need = () => (me ? true : gate() && false)
+const need = () => (me || PREVIEW ? true : gate() && false)
+const lockedNote = t => `<div class="card"><b>Preview mode.</b> ${t} Sign-in is not switched on yet.</div>`
 const greet = () => { const h = +d(new Date(), { hour: 'numeric', hour12: false }); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening' }
 const empty = t => `<p class="muted">${t}</p>`
 
@@ -65,7 +67,7 @@ async function upcoming(limit = 40) {
   const now = new Date().toISOString()
   const [{ data: ev }, { data: cal }] = await Promise.all([
     sb.from('events').select('id,slug,title,starts_at,ends_at,location,image_url').gte('ends_at', now).order('starts_at').limit(limit),
-    me ? sb.from('calendar_events').select('id,title,starts_at,ends_at,location,url,category').gte('ends_at', now).order('starts_at').limit(limit) : Promise.resolve({ data: [] }),
+    (me || PREVIEW) ? sb.from('calendar_events').select('id,title,starts_at,ends_at,location,url,category').gte('ends_at', now).order('starts_at').limit(limit) : Promise.resolve({ data: [] }),
   ])
   return { ev: ev || [], cal: cal || [] }
 }
@@ -85,9 +87,9 @@ const routes = {
     const feat = ev.filter(e => new Date(e.starts_at) > now).slice(0, 4)
     const list = (feat.length ? feat : []).map(e => `<a class="up" href="#/event/${esc(e.slug)}">${e.image_url ? `<img src="${esc(e.image_url)}" alt="" loading="lazy">` : '<div class="ph">KW<br>Memorial</div>'}<div><b>${fDay(e.starts_at)}</b><span>${esc(e.title)}</span><br><span class="pill soft small">Register</span></div></a>`).join('')
     app.innerHTML = `<h1>${greet()}${me?.first_name ? ', ' + esc(me.first_name) : ''}!</h1>
-      ${me ? '' : '<div class="card"><b>Agents:</b> <a href="#/login"><u>sign in</u></a> to open the whole hub. Events below are open to everyone.</div>'}
+      ${me || PREVIEW ? (me ? '' : '<div class="card"><b>Preview.</b> This is a look at the new agent hub. Real sign-in and personal data are switched on later.</div>') : '<div class="card"><b>Agents:</b> <a href="#/login"><u>sign in</u></a> to open the whole hub. Events below are open to everyone.</div>'}
       <div class="hero">${card}<div>${list || empty('Event registrations will appear here.')}</div></div>
-      ${me ? `<div class="tiles">${TILES.map(([t, h, i]) => `<a class="tile" href="${h}">${ic(i)}<span>${t}</span></a>`).join('')}</div>` : ''}`
+      ${me || PREVIEW ? `<div class="tiles">${TILES.map(([t, h, i]) => `<a class="tile" href="${h}">${ic(i)}<span>${t}</span></a>`).join('')}</div>` : ''}`
   },
 
   async calendar() {
@@ -134,6 +136,7 @@ const routes = {
 
   async agents() {
     if (!need()) return
+    if (!me) { app.innerHTML = `<h1>Agents</h1>${lockedNote('The agent directory shows names, emails and phone numbers, so it stays locked until you sign in.')}`; return }
     const { data } = await sb.from('contacts').select('first_name,last_name,email,phone,company,bio,photo_url,license_number').eq('label', 'active_agent').order('last_name').limit(1000)
     const draw = q => {
       const s = q.toLowerCase(); const r = (data || []).filter(a => !s || `${a.first_name} ${a.last_name} ${a.email}`.toLowerCase().includes(s))
@@ -150,9 +153,9 @@ const routes = {
     const [{ data: rooms }, { data: bk }] = await Promise.all([sb.from('rooms').select('id,name,capacity,notes').eq('active', true).order('name'), sb.from('bookings').select('id,room_id,contact_id,title,during,status').eq('status', 'confirmed').order('created_at', { ascending: false }).limit(300)])
     const rn = Object.fromEntries((rooms || []).map(r => [r.id, r.name]))
     const parse = s => { const m = /[\[(]"?([^,"]+)"?,"?([^,")\]]+)/.exec(s); return m ? [m[1], m[2]] : [] }
-    app.innerHTML = `<h1>Reserve a room</h1>${(rooms || []).length ? `<form class="card" id="f"><label>Room</label><select name="room">${rooms.map(r => `<option value="${r.id}">${esc(r.name)}${r.capacity ? ` (seats ${r.capacity})` : ''}</option>`).join('')}</select>
-      <label>What for?</label><input name="title" required placeholder="Listing appointment, client meeting…"><label>Start</label><input type="datetime-local" name="s" required><label>End</label><input type="datetime-local" name="e" required><p><button>Book it</button></p><p id="msg"></p></form>` : empty('Rooms will be added soon.')}
-      <h2>Upcoming bookings</h2>${(bk || []).map(b => ({ b, r: parse(b.during) })).filter(({ r }) => r[1] && new Date(r[1]) > new Date(from)).sort((x, y) => new Date(x.r[0]) - new Date(y.r[0])).map(({ b, r: [s] }) => { return `<div class="tl"><time>${s ? fFull(s) : ''}</time><div><b>${esc(b.title)}</b><br><span class="muted small">${esc(rn[b.room_id] || '')}${b.contact_id === me.id ? ' · yours' : ''}</span></div></div>` }).join('') || empty('No bookings yet.')}`
+    app.innerHTML = `<h1>Reserve a room</h1>${!me ? lockedNote('You can browse rooms here; booking opens after sign-in.') : ''}${(rooms || []).length && me ? `<form class="card" id="f"><label>Room</label><select name="room">${rooms.map(r => `<option value="${r.id}">${esc(r.name)}${r.capacity ? ` (seats ${r.capacity})` : ''}</option>`).join('')}</select>
+      <label>What for?</label><input name="title" required placeholder="Listing appointment, client meeting…"><label>Start</label><input type="datetime-local" name="s" required><label>End</label><input type="datetime-local" name="e" required><p><button>Book it</button></p><p id="msg"></p></form>` : empty(me ? 'Rooms will be added soon.' : '')}${(rooms || []).length && !me ? `<div class="grid">${rooms.map(x => `<div class="card"><b>${esc(x.name)}</b><br><span class="muted small">${x.capacity ? 'Seats ' + x.capacity : ''}</span></div>`).join('')}</div>` : ''}
+      <h2>Upcoming bookings</h2>${(bk || []).map(b => ({ b, r: parse(b.during) })).filter(({ r }) => r[1] && new Date(r[1]) > new Date(from)).sort((x, y) => new Date(x.r[0]) - new Date(y.r[0])).map(({ b, r: [s] }) => { return `<div class="tl"><time>${s ? fFull(s) : ''}</time><div><b>${esc(b.title)}</b><br><span class="muted small">${esc(rn[b.room_id] || '')}${me && b.contact_id === me.id ? ' · yours' : ''}</span></div></div>` }).join('') || empty('No bookings yet.')}`
     document.getElementById('f')?.addEventListener('submit', async ev => {
       ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target)); const s = new Date(f.s), e = new Date(f.e)
       const m = document.getElementById('msg'); if (!(e > s)) { m.className = 'err'; m.textContent = 'End must be after start.'; return }
@@ -198,10 +201,10 @@ async function postBoard(table, title, dateCol, fields, hasDate) {
   if (!need()) return
   const { data } = await sb.from(table).select('*').eq('status', 'active').order(hasDate ? 'open_date' : 'posted_at', { ascending: !!hasDate }).limit(100)
   const rows = (data || []).filter(r => !hasDate || r.open_date >= new Date().toISOString().slice(0, 10))
-  app.innerHTML = `<h1>${title}</h1><form class="card" id="f">${hasDate ? '<label>Date</label><input type="date" name="__date" required>' : '<label>I have / I want</label><select name="__kind"><option value="have">I have an off-market listing</option><option value="want">I have a buyer looking</option></select>'}
-    ${fields.map(([k, l]) => `<label>${l}</label><input name="${k}" ${k === 'address' || k === 'summary' ? 'required' : ''}>`).join('')}<p><button>Post</button></p><p id="msg"></p></form>
+  app.innerHTML = `<h1>${title}</h1>${me ? '' : lockedNote('Posts are visible to signed-in agents only.')}${me ? `<form class="card" id="f">${hasDate ? '<label>Date</label><input type="date" name="__date" required>' : '<label>I have / I want</label><select name="__kind"><option value="have">I have an off-market listing</option><option value="want">I have a buyer looking</option></select>'}
+    ${fields.map(([k, l]) => `<label>${l}</label><input name="${k}" ${k === 'address' || k === 'summary' ? 'required' : ''}>`).join('')}<p><button>Post</button></p><p id="msg"></p></form>` : ''}
     <h2>Current posts</h2><div class="grid">${rows.map(r => { const p = r.payload || {}; return `<div class="card"><b>${esc(p.address || p.summary || '')}</b><br><span class="muted small">${hasDate ? d(r.open_date + 'T12:00:00Z', { weekday: 'short', month: 'short', day: 'numeric' }) + (p.time ? ' · ' + esc(p.time) : '') : esc(r.kind === 'want' ? 'Buyer looking' : 'Available')}${p.price ? ' · ' + esc(p.price) : ''}</span>${p.contact ? `<br><span class="small">${esc(p.contact)}</span>` : ''}${p.link ? `<br><a href="${esc(safeUrl(p.link))}" target="_blank" rel="noopener"><u>Listing</u></a>` : ''}</div>` }).join('') || empty('Nothing posted yet.')}</div>`
-  document.getElementById('f').addEventListener('submit', async ev => {
+  document.getElementById('f')?.addEventListener('submit', async ev => {
     ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target)); const payload = {}
     fields.forEach(([k]) => { if (f[k]) payload[k] = f[k] })
     const row = { contact_id: me.id, status: 'active', payload }
