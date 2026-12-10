@@ -1,0 +1,118 @@
+// Agent directory, "My Profile" (agents edit their own card), My Events and Settings.
+// Titles and certifications are set by the office only; the database enforces that too.
+const COLS = 'id,first_name,last_name,email,phone,bio,photo_url,job_title,website,languages,specialties,designations,certifications,region,city,zip,linkedin,facebook,tiktok,instagram,youtube,show_in_directory'
+const uniq = a => [...new Set(a.filter(Boolean))].sort((x, y) => String(x).localeCompare(String(y)))
+const list = v => (v || [])
+const splitCsv = s => (s || '').split(',').map(x => x.trim()).filter(Boolean)
+const SOC = [['linkedin', 'LinkedIn'], ['facebook', 'Facebook'], ['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube']]
+
+export async function renderAgents(c) {
+  const { sb, app, esc, safeUrl, ic, me, PREVIEW, need, lockedNote } = c
+  if (!need()) return
+  if (!me) {
+    app.innerHTML = `<div class="ph"><div><h1>Agent Directory</h1><p class="sub">Search the KW Memorial team by name, area, language, specialty and more.</p></div></div>${lockedNote('Agent names, photos and contact details stay private until you sign in.')}`
+    return
+  }
+  const { data } = await sb.from('contacts').select(COLS).eq('label', 'active_agent').order('last_name').limit(2000)
+  const rows = (data || []).filter(a => a.show_in_directory !== false)
+  const F = [['zip', 'Zip code', uniq(rows.map(a => a.zip))], ['region', 'Region', uniq(rows.map(a => a.region))], ['city', 'City', uniq(rows.map(a => a.city))],
+    ['languages', 'Languages', uniq(rows.flatMap(a => list(a.languages)))], ['specialties', 'Specialties', uniq(rows.flatMap(a => list(a.specialties)))],
+    ['certifications', 'Certifications', uniq(rows.flatMap(a => list(a.certifications)))], ['designations', 'Designations', uniq(rows.flatMap(a => list(a.designations)))]]
+  const has = (a, k, v) => Array.isArray(a[k]) ? a[k].includes(v) : String(a[k] || '') === v
+  const ini = a => ((a.first_name || '?')[0] + (a.last_name || '')[0]).toUpperCase()
+  const pic = a => a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : esc(ini(a))
+  app.innerHTML = `<div class="ph"><div><h1>Agent Directory</h1><p class="sub" id="n"></p></div></div>
+    <div class="filters"><div><label for="q">Name</label><input id="q" type="search" placeholder="Search by name"></div>${F.map(([k, l, v]) => `<div><label for="f_${k}">${l}</label><select id="f_${k}"><option value="">All</option>${v.map(x => `<option>${esc(x)}</option>`).join('')}</select></div>`).join('')}<div style="align-self:end"><button class="ghost" id="clr">Clear</button></div></div>
+    <div class="people" id="ppl"></div><dialog id="dlg"></dialog>`
+  const draw = () => {
+    const q = document.getElementById('q').value.toLowerCase().trim()
+    const r = rows.filter(a => (!q || `${a.first_name} ${a.last_name}`.toLowerCase().includes(q)) && F.every(([k]) => { const v = document.getElementById('f_' + k).value; return !v || has(a, k, v) }))
+    document.getElementById('n').textContent = `${r.length} agent${r.length === 1 ? '' : 's'}`
+    document.getElementById('ppl').innerHTML = r.map(a => `<div class="person"><button class="person" data-id="${a.id}" style="width:100%"><div class="ph2">${pic(a)}</div><b>${esc(a.first_name)} ${esc(a.last_name)}</b><span class="jt">${esc(a.job_title || '')}</span></button>
+      <div class="pc">${a.phone ? `<a href="tel:${esc(a.phone)}" aria-label="Call">${ic('phone')}</a>` : ''}<a href="mailto:${esc(a.email)}" aria-label="Email">${ic('mail')}</a></div></div>`).join('') || '<p class="muted">No agents match those filters.</p>'
+    document.querySelectorAll('button[data-id]').forEach(b => b.onclick = () => open(rows.find(x => x.id === b.dataset.id)))
+  }
+  const open = a => {
+    const dlg = document.getElementById('dlg')
+    const tags = (t, arr) => list(arr).length ? `<p class="small" style="text-align:center"><b>${t}</b><br>${list(arr).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</p>` : ''
+    dlg.innerHTML = `<div class="pm"><button class="ibtn x ghost" id="cl" aria-label="Close" style="position:absolute">✕</button><div class="ph2">${pic(a)}</div><h2 style="display:block;margin:0">${esc(a.first_name)} ${esc(a.last_name)}</h2><p class="muted">${esc(a.job_title || '')}${a.city ? ' · ' + esc(a.city) : ''}</p>
+      <div class="pc" style="margin-bottom:14px">${a.phone ? `<a href="tel:${esc(a.phone)}">${ic('phone')}</a>` : ''}<a href="mailto:${esc(a.email)}">${ic('mail')}</a></div>
+      ${a.bio ? `<p>${esc(a.bio).replace(/\n/g, '<br>')}</p>` : ''}${tags('Specialties', a.specialties)}${tags('Designations', a.designations)}${tags('Certifications', a.certifications)}${tags('Languages', a.languages)}
+      <p class="small" style="text-align:center">${a.website ? `<a href="${esc(safeUrl(a.website))}" target="_blank" rel="noopener"><u>Website</u></a> ` : ''}${SOC.filter(([k]) => a[k]).map(([k, l]) => `<a href="${esc(safeUrl(a[k]))}" target="_blank" rel="noopener"><u>${l}</u></a>`).join(' · ')}</p></div>`
+    dlg.showModal(); document.getElementById('cl').onclick = () => dlg.close()
+    dlg.onclick = e => { if (e.target === dlg) dlg.close() }
+  }
+  document.getElementById('q').oninput = draw; F.forEach(([k]) => document.getElementById('f_' + k).onchange = draw)
+  document.getElementById('clr').onclick = () => { document.getElementById('q').value = ''; F.forEach(([k]) => { document.getElementById('f_' + k).value = '' }); draw() }
+  draw()
+}
+
+function resize(file, max = 640) {
+  return new Promise((ok, no) => {
+    const img = new Image(); const url = URL.createObjectURL(file)
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * s); cv.height = Math.round(img.height * s)
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); cv.toBlob(b => b ? ok(b) : no(new Error('Could not read that image.')), 'image/jpeg', 0.86)
+    }
+    img.onerror = () => no(new Error('That file is not a picture.')); img.src = url
+  })
+}
+
+export async function renderMe(c) {
+  const { sb, app, esc, me, refresh } = c
+  if (!me) { app.innerHTML = '<div class="empty"><h2 style="display:block">Sign in to edit your profile</h2><a class="btn" href="#/login">Sign in</a></div>'; return }
+  const { data: a } = await sb.from('contacts').select(COLS).eq('id', me.id).maybeSingle()
+  const f = (k, l, ph = '') => `<div><label>${l}</label><input name="${k}" value="${esc(a[k] || '')}" placeholder="${esc(ph)}"></div>`
+  const ar = (k, l, ph) => `<div><label>${l} <span class="muted small">(separate with commas)</span></label><input name="${k}" value="${esc(list(a[k]).join(', '))}" placeholder="${esc(ph || '')}"></div>`
+  app.innerHTML = `<div class="ph"><div><h1>My Profile</h1><p class="sub">This is your card in the Agent Directory. Keep it current.</p></div><a class="btn ghost" href="#/agents">View directory</a></div>
+    <form class="card" id="f" style="max-width:760px">
+      <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><div class="ph2" id="pv" style="width:110px;height:110px;border-radius:50%;overflow:hidden;background:#e9e5de;display:grid;place-items:center;font-weight:800;font-size:32px;color:#a39f95">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>
+        <div><label style="margin-top:0">Photo</label><input type="file" id="file" accept="image/jpeg,image/png,image/webp"><p class="muted small" style="margin:6px 0 0">A clear head-and-shoulders picture works best.</p></div></div>
+      <label>Name</label><input value="${esc(a.first_name)} ${esc(a.last_name)}" disabled><p class="muted small">Your title: <b>${esc(a.job_title || 'none yet')}</b>${list(a.certifications).length ? ' · Certifications: <b>' + list(a.certifications).map(esc).join(', ') + '</b>' : ''}. The office assigns these.</p>
+      ${f('phone', 'Phone')}<label>About me</label><textarea name="bio" rows="5">${esc(a.bio || '')}</textarea>${f('website', 'Website', 'https://…')}
+      ${ar('languages', 'Languages', 'English, Spanish')}${ar('specialties', 'Specialties', 'First-time buyers, luxury')}${ar('designations', 'Designations', 'ABR, CRS')}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px">${f('region', 'Region')}${f('city', 'City')}${f('zip', 'Zip code')}</div>
+      ${SOC.map(([k, l]) => f(k, l + ' link', 'https://…')).join('')}
+      <label><input type="checkbox" name="show" style="width:auto" ${a.show_in_directory === false ? '' : 'checked'}> Show my card in the Agent Directory</label>
+      <p><button>Save profile</button></p><p id="msg"></p></form>`
+  const msg = (t, bad) => { const m = document.getElementById('msg'); m.textContent = t; m.className = bad ? 'err' : 'ok' }
+  document.getElementById('file').onchange = async e => {
+    const file = e.target.files[0]; if (!file) return
+    try {
+      msg('Uploading…'); const blob = await resize(file); const path = `${me.id}/${Date.now()}.jpg`
+      const { error } = await sb.storage.from('agent-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: true }); if (error) throw error
+      const url = sb.storage.from('agent-photos').getPublicUrl(path).data.publicUrl
+      const { error: e2 } = await sb.from('contacts').update({ photo_url: url }).eq('id', me.id); if (e2) throw e2
+      document.getElementById('pv').innerHTML = `<img src="${esc(url)}" alt="" style="width:100%;height:100%;object-fit:cover">`; msg('Photo updated.'); refresh()
+    } catch (err) { msg(err.message, 1) }
+  }
+  document.getElementById('f').onsubmit = async ev => {
+    ev.preventDefault(); const v = Object.fromEntries(new FormData(ev.target)); const url = s => { s = (s || '').trim(); return !s ? null : /^https?:\/\//i.test(s) ? s : 'https://' + s }
+    const row = { phone: v.phone || null, bio: v.bio || null, website: url(v.website), languages: splitCsv(v.languages), specialties: splitCsv(v.specialties), designations: splitCsv(v.designations), region: v.region || null, city: v.city || null, zip: v.zip || null, show_in_directory: !!v.show }
+    SOC.forEach(([k]) => { row[k] = url(v[k]) })
+    const { error } = await sb.from('contacts').update(row).eq('id', me.id); error ? msg(error.message, 1) : msg('Saved. Your card is up to date.')
+  }
+}
+
+export async function renderMyEvents(c) {
+  const { sb, app, esc, me, fFull } = c
+  if (!me) { app.innerHTML = '<div class="empty"><h2 style="display:block">Sign in to see your events</h2><a class="btn" href="#/login">Sign in</a></div>'; return }
+  const { data } = await sb.from('event_rsvps').select('status,events(title,slug,starts_at,location)').eq('contact_id', me.id).neq('status', 'canceled')
+  const rows = (data || []).filter(r => r.events).sort((x, y) => new Date(x.events.starts_at) - new Date(y.events.starts_at))
+  app.innerHTML = `<div class="ph"><div><h1>My Events</h1><p class="sub">Everything you have registered for.</p></div><a class="btn ghost" href="#/events">Find events</a></div>${rows.map(r => `<a class="card" href="#/event/${esc(r.events.slug)}"><b>${esc(r.events.title)}</b><br><span class="muted small">${fFull(r.events.starts_at)}${r.events.location ? ' · ' + esc(r.events.location) : ''}</span> <span class="tag">${esc(r.status.replace('_', ' '))}</span></a>`).join('') || '<p class="muted">You have not registered for anything yet.</p>'}`
+}
+
+export async function renderSettings(c) {
+  const { sb, app, esc, me } = c
+  if (!me) { app.innerHTML = '<div class="empty"><h2 style="display:block">Sign in to see your settings</h2><a class="btn" href="#/login">Sign in</a></div>'; return }
+  const { data: p } = await sb.from('email_preferences').select('status').eq('contact_id', me.id).maybeSingle()
+  const on = p?.status === 'subscribed'
+  app.innerHTML = `<div class="ph"><div><h1>Settings</h1></div></div><div class="card" style="max-width:640px"><h3 style="margin-top:0">Office emails</h3><p>Open house exchange, off-market listings and the daily education update go to <b>${esc(me.email)}</b>.</p>
+    <p>Status: <b>${on ? 'Receiving' : 'Unsubscribed'}</b></p><p><button id="t" class="${on ? 'ghost' : ''}">${on ? 'Unsubscribe' : 'Resubscribe'}</button></p><p id="msg"></p>
+    <p class="muted small">Active KW Memorial agents are expected to receive office messages. Unsubscribing here is honored immediately.</p></div>`
+  document.getElementById('t').onclick = async () => {
+    const next = on ? 'unsubscribed' : 'subscribed'
+    const { error } = await sb.from('email_preferences').update({ status: next, ...(next === 'unsubscribed' ? { unsubscribed_at: new Date().toISOString() } : { opted_in_at: new Date().toISOString() }) }).eq('contact_id', me.id)
+    error ? (document.getElementById('msg').textContent = error.message) : renderSettings(c)
+  }
+}

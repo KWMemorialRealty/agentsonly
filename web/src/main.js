@@ -2,7 +2,6 @@ import { createClient } from '@supabase/supabase-js'
 
 const sb = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
 const app = document.getElementById('app')
-const nav = document.getElementById('nav')
 const TZ = 'America/Chicago'
 const esc = (s = '') => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const safeUrl = u => (/^https?:\/\//i.test(u || '') ? u : '#')
@@ -16,53 +15,93 @@ const PREVIEW = import.meta.env.VITE_PREVIEW === 'true'
 let session = null, me = null // me = contact row once signed in and claimed
 
 const ICON = {
-  agents: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.500-6s6.500 2 6.500 6"/><path d="M16 5a3.500 3.500 0 010 7M18 14c2.500.7 3.500 2.700 3.500 6"/>',
-  reserve: '<path d="M3 17h18M5 17a7 7 0 0114 0M12 7V5M9.500 5h5"/><path d="M2 20h20"/>',
+  agents: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6"/><path d="M16 5a3.5 3.5 0 010 7M18 14c2.5.7 3.5 2.7 3.5 6"/>',
+  reserve: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14l3 3 5-6"/>',
   office: '<path d="M5 21V4h9v17M14 9h5v12M3 21h18M8 8h2M8 12h2M8 16h2"/>',
   resources: '<path d="M3 6a2 2 0 012-2h4l2 2h8a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
-  command: '<rect x="3" y="4" width="18" height="12" rx="1.500"/><path d="M8 21h8M12 16v5"/>',
-  exclusives: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/>',
+  command: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 21h8M12 16v5"/>',
+  exclusives: '<path d="M3 11l9-8 9 8v10H3z"/><path d="M9 21v-6h6v6M12 8v3"/>',
   oh: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>',
-  pay: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.500"/><path d="M6 9v.01M18 15v.01"/>',
-  shield: '<path d="M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  events: '<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
+  pay: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v.01M18 15v.01"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
   play: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
-  tech: '<path d="M14.700 6.300a4 4 0 00-5 5L3 18l3 3 6.700-6.700a4 4 0 005-5l-2.500 2.500-2.500-.5-.5-2.500z"/>',
+  tech: '<path d="M14.7 6.3a4 4 0 00-5 5L3 18l3 3 6.7-6.7a4 4 0 005-5l-2.5 2.5-2.5-.5-.5-2.5z"/>',
   group: '<path d="M4 5h16v11H9l-5 4z"/>',
-  list: '<path d="M8 6h13M8 12h13M8 18h13M3.500 6h.01M3.500 12h.01M3.500 18h.01"/>',
+  handshake: '<path d="M2 12l5-5 4 2 4-2 7 6-4 5-4 1-3-2-3 1z"/>',
+  school: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/>',
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
+  phone: '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 006 6L16 13l5 2v4a2 2 0 01-2 2A16 16 0 013 5a2 2 0 012-2z"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  print: '<path d="M7 9V3h10v6M7 17H5a2 2 0 01-2-2v-4a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2h-2"/><rect x="7" y="14" width="10" height="7"/>',
 }
 const ic = k => `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`
-const TILES = [
-  ['Agents', '#/agents', 'agents'], ['Reserve', '#/reserve', 'reserve'], ['Office', '#/wall/Office and leadership', 'office'],
-  ['Resources', '#/wall/Marketing and listing tools', 'resources'], ['Command', '#/wall/KW Command', 'command'], ['Exclusives', '#/partners', 'exclusives'],
-  ['Open Houses', '#/openhouses', 'oh'], ['Off-Market', '#/offmarket', 'list'], ['Calendar', '#/calendar', 'calendar'],
-  ['Get Paid', '#/wall/Listings and transactions', 'pay'], ['Compliance', '#/wall/Contracts and compliance', 'shield'],
-  ['Training Videos', '#/videos', 'play'], ['Classes', '#/wall/Training and classes', 'calendar'], ['Tech Help', '#/wall/Tech help', 'tech'], ['Community', '#/wall/Community and social', 'group'],
+
+const KWLOGOS = 'https://drive.google.com/drive/folders/1mI4IRLJXSiz7BKeCXAzJDkkyWFU0gt-P?usp=sharing'
+// One menu drives the desktop dropdowns, the phone drawer and the page links. [label, href, sub-label?]
+const MENU = [
+  ['Departments', null, [
+    ['Accounting', '#/wall/Listings and transactions', 'Get paid, commission, transactions'], ['Compliance', '#/wall/Contracts and compliance'], ['Leadership', '#/page/leadership'],
+    ['Marketing Support', '#/wall/Marketing and listing tools'], ['Preferred Partners', '#/partners', 'Lenders, title, inspectors and more'], ['Tech Support', '#/wall/Tech help']]],
+  ['Calendar', null, [['Calendar', '#/calendar', 'List, month and print'], ['Events', '#/events', 'Register for classes and events']]],
+  ['Command', 'https://agent.kw.com', null],
+  ['Reserve', '#/reserve', null],
+  ['Resources', null, [
+    ['Canva', 'https://canva.kw.com'], ['Contract Hotline', 'tel:+12814080214', '281-408-0214'], ['Courses', '#/wall/Training and classes'], ['Culture', '#/page/culture'],
+    ['KW MAC', '#/page/kwmac'], ['MVVBP', '#/page/mvvbp'], ['Open House Exchange', '#/openhouses'], ['Exclusives', '#/offmarket', 'Off-market listings'],
+    ['Resource Page', '#/wall'], ['Road Map', '#/page/roadmap'], ['Safety', '#/page/safety'], ['Training Videos', '#/videos']]],
+  ['Office', null, [
+    ['Agent Directory', '#/agents'], ['Agent Leadership Council', '#/page/alc'], ['Brokerage Information', '#/page/brokerage'], ['Documents', '#/page/documents'],
+    ['KW Logos', KWLOGOS], ['Leadership', '#/page/leadership'], ['Office Information', '#/page/office']]],
 ]
+const PAGES = { leadership: 'Leadership', culture: 'Culture', kwmac: 'KW MAC', mvvbp: 'MVVBP', roadmap: 'Road Map', safety: 'Safety', alc: 'Agent Leadership Council', brokerage: 'Brokerage Information', documents: 'Documents', office: 'Office Information' }
+const isExt = h => /^(https?:|tel:|mailto:)/i.test(h)
+const lk = (t, h, sub) => `<a href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="_blank" rel="noopener"' : ''}>${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</a>`
+
+const TILES = [
+  ['Agents', '#/agents', 'agents'], ['Reserve', '#/reserve', 'reserve'], ['Calendar', '#/calendar', 'calendar'], ['Events', '#/events', 'events'],
+  ['Command', 'https://agent.kw.com', 'command'], ['Exclusives', '#/offmarket', 'exclusives'], ['Open Houses', '#/openhouses', 'oh'], ['Preferred Partners', '#/partners', 'handshake'],
+  ['Training Videos', '#/videos', 'play'], ['Classes', '#/wall/Training and classes', 'school'], ['Get Paid', '#/wall/Listings and transactions', 'pay'], ['Compliance', '#/wall/Contracts and compliance', 'shield'],
+  ['Tech Help', '#/wall/Tech help', 'tech'], ['Office', '#/page/office', 'office'], ['Resources', '#/wall', 'resources'], ['Community', '#/wall/Community and social', 'group'],
+]
+
+const ctx = () => ({ sb, app, esc, safeUrl, d, fDay, fTime, fFull, dayKey, ic, me, PREVIEW, need, lockedNote, empty, refresh, route })
 
 async function refresh() {
   const { data } = await sb.auth.getSession()
   session = data.session; me = null
   if (session) {
     const { data: id, error } = await sb.rpc('claim_contact')
-    if (!error && id) { const { data: c } = await sb.from('contacts').select('id,first_name,last_name,email,phone,photo_url').eq('id', id).maybeSingle(); me = c }
+    if (!error && id) { const { data: c } = await sb.from('contacts').select('id,first_name,last_name,email,phone,photo_url,job_title').eq('id', id).maybeSingle(); me = c }
   }
-  const links = me || PREVIEW
-    ? [['Calendar', '#/calendar'], ['Reserve', '#/reserve'], ['Agents', '#/agents'], ['Exclusives', '#/partners'], ['Videos', '#/videos']].map(([t, h]) => `<a href="${h}">${t}</a>`).join('') + (me ? '<button class="link" id="out">Sign out</button>' : '<a href="#/login">Sign in</a>')
-    : '<a href="#/calendar">Calendar</a><a href="#/login">Sign in</a>'
-  nav.innerHTML = links
-  if (me) sb.rpc('is_admin').then(({ data: ok }) => { if (ok) nav.insertAdjacentHTML('afterbegin', '<a href="#/admin">Admin</a>') })
-  const tab = (h, l, i) => `<a href="${h}" data-t="${h}">${ic(i)}${l}</a>`
-  document.getElementById('tabbar').innerHTML = tab('#/', 'Home', 'oh') + tab('#/calendar', 'Calendar', 'calendar') + tab('#/reserve', 'Reserve', 'reserve') + tab('#/videos', 'Videos', 'play') + (me ? tab('#/agents', 'Agents', 'agents') : tab('#/login', 'Sign in', 'agents'))
-  document.getElementById('out')?.addEventListener('click', async () => { await sb.auth.signOut(); location.hash = '#/' })
+  const open = me || PREVIEW
+  document.getElementById('menu').innerHTML = open ? MENU.map(([t, h, kids]) => kids
+    ? `<div class="mi"><button type="button" aria-haspopup="true">${t}</button><div class="dd">${kids.map(([a, b, c]) => lk(a, b, c)).join('')}</div></div>`
+    : `<div class="mi">${lk(t, h)}</div>`).join('') : `<div class="mi"><a href="#/calendar">Calendar</a></div><div class="mi"><a href="#/events">Events</a></div>`
+  const init = me ? ((me.first_name || '?')[0] + (me.last_name || '')[0]).toUpperCase() : ''
+  document.getElementById('tools').innerHTML = `<button class="ibtn" id="sbtn" aria-label="Search">${ic('search')}</button>` + (me
+    ? `<div class="acct"><button class="av" aria-label="Account" aria-haspopup="true">${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="">` : esc(init)}</button><div class="dd"><a href="#/me">My Profile<small>${esc(me.first_name || '')} ${esc(me.last_name || '')}</small></a><a href="#/myevents">My Events</a><a href="#/reserve">Reservations</a><a href="#/settings">Settings</a><a href="#/" id="out">Sign out</a></div></div>`
+    : '<a class="btn" href="#/login">Sign in</a>')
+  document.getElementById('drawerpn').innerHTML = `<p><a href="#/"><img src="/logo.png" alt="" style="height:44px"></a></p>` + (open ? MENU.map(([t, h, kids]) => kids ? `<details><summary>${t}</summary>${kids.map(([a, b]) => lk(a, b)).join('')}</details>` : `<details open><summary style="list-style:none">${lk(t, h)}</summary></details>`).join('') : '') + (me ? '<details open><summary style="list-style:none"><a href="#/me">My Profile</a></summary></details>' : '<p><a class="btn" href="#/login">Sign in</a></p>')
+  const tab = (h, l, i) => `<a href="${h}">${ic(i)}${l}</a>`
+  document.getElementById('tabbar').innerHTML = tab('#/', 'Home', 'home') + tab('#/calendar', 'Calendar', 'calendar') + tab('#/reserve', 'Reserve', 'reserve') + tab('#/agents', 'Agents', 'agents') + (me ? tab('#/me', 'Me', 'user') : tab('#/login', 'Sign in', 'user'))
+  document.getElementById('out')?.addEventListener('click', async e => { e.preventDefault(); await sb.auth.signOut(); location.hash = '#/' })
+  document.getElementById('sbtn')?.addEventListener('click', () => { location.hash = '#/'; setTimeout(() => document.getElementById('gs')?.focus(), 250) })
+  if (me) sb.rpc('is_admin').then(({ data: ok }) => { if (ok) document.getElementById('menu').insertAdjacentHTML('beforeend', '<div class="mi"><a href="#/admin">Admin</a></div>') })
 }
+const drawer = document.getElementById('drawer')
+document.getElementById('burger').onclick = () => drawer.classList.add('open')
+drawer.addEventListener('click', e => { if (e.target === drawer || e.target.closest('a')) drawer.classList.remove('open') })
 
-const gate = () => {
-  app.innerHTML = `<div class="hello"><img src="/logo.png" alt=""><h2>Members only</h2><p class="muted">This section is for KW Memorial agents.</p><a class="btn" href="#/login">Sign in</a></div>`
-  return null
-}
-const need = () => (me || PREVIEW ? true : gate() && false)
 const lockedNote = t => `<div class="card"><b>Preview mode.</b> ${t} Sign-in is not switched on yet.</div>`
+const need = () => {
+  if (me || PREVIEW) return true
+  app.innerHTML = `<div class="empty"><img src="/logo.png" alt=""><h2 style="display:block">Members only</h2><p class="muted">This section is for KW Memorial agents.</p><a class="btn" href="#/login">Sign in</a></div>`
+  return false
+}
 const greet = () => { const h = +d(new Date(), { hour: 'numeric', hour12: false }); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening' }
 const empty = t => `<p class="muted">${t}</p>`
 
@@ -80,7 +119,7 @@ async function upcoming(limit = 40) {
 
 const pinsGet = () => { try { return JSON.parse(localStorage.getItem('pins') || '[]') } catch { return [] } }
 const pinsSet = a => { try { localStorage.setItem('pins', JSON.stringify(a)) } catch { /* private mode */ } }
-const tileHtml = ([t, h, i], pinned) => `<div class="tilewrap"><a class="tile" href="${h}">${ic(i)}<span>${t}</span></a><button class="pin ${pinned ? 'on' : ''}" data-pin="${t}" title="${pinned ? 'Unpin' : 'Pin to top'}" aria-label="Pin ${t}">★</button></div>`
+const tileHtml = ([t, h, i], pinned) => `<div class="tilewrap"><a class="tile" href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="_blank" rel="noopener"' : ''}>${ic(i)}<span>${t}</span></a><button class="pin ${pinned ? 'on' : ''}" data-pin="${t}" title="${pinned ? 'Unpin' : 'Pin to top'}" aria-label="Pin ${t}">★</button></div>`
 
 async function runSearch(q) {
   const like = `%${q.replace(/[%,]/g, ' ')}%`
@@ -97,11 +136,12 @@ async function runSearch(q) {
     sec('Events', (ev.data || []).map(e => a('#/event/' + e.slug, e.title, fDay(e.starts_at)))),
     sec('Calendar', (cal.data || []).map(c => a(c.url && safeUrl(c.url) !== '#' ? c.url : '#/calendar', c.title, fFull(c.starts_at), !!c.url))),
     sec('Training videos', (vid.data || []).map(v => a(safeUrl(v.youtube_url), v.title, v.category, true))),
-    sec('Exclusives', (par.data || []).map(x => a(x.website && safeUrl(x.website) !== '#' ? x.website : '#/partners', x.name, x.category, !!x.website))),
+    sec('Preferred partners', (par.data || []).map(x => a(x.website && safeUrl(x.website) !== '#' ? x.website : '#/partners', x.name, x.category, !!x.website))),
     sec('Resources', (wov.data || []).map(l => a(/^https?:/i.test(l.url || '') ? l.url : '#/wall', l.title, l.description, /^https?:/i.test(l.url || '')))),
   ].join('')
   return html || '<p class="muted small" style="padding:10px">No matches. Try a shorter word.</p>'
 }
+
 function wireHub() {
   const box = document.getElementById('gs'), out = document.getElementById('gsr'); let t
   box?.addEventListener('input', () => {
@@ -114,7 +154,7 @@ function wireHub() {
   }))
 }
 
-async function todayStrip() {
+async function todayStrip(hero) {
   const start = new Date(); start.setHours(0, 0, 0, 0)
   const end = new Date(start.getTime() + 864e5)
   const [cal, ev, bk] = await Promise.all([
@@ -125,11 +165,18 @@ async function todayStrip() {
   const seen = new Set(); const items = []
   for (const x of [...(ev.data || []).map(e => ({ ...e, href: '#/event/' + e.slug })), ...(cal.data || []).map(c => (/^private event/i.test(c.title) ? { ...c, title: 'Private event (room reserved)' } : c))]) { if (!x.href && (ev.data || []).some(e => new Date(e.starts_at).getTime() === new Date(x.starts_at).getTime() && (e.location || '') === (x.location || ''))) continue; const k = x.title.toLowerCase().slice(0, 18) + new Date(x.starts_at).getTime(); if (seen.has(k)) continue; seen.add(k); items.push(x) }
   items.sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
-  if (!items.length) return ''
+  if (!items.length) return hero ? '<div class="today"><p class="muted" style="padding:14px 0">Nothing else on the calendar today.</p></div>' : ''
   const now = Date.now()
-  return `<h2>Today in the office</h2><div class="today">${items.map(x => { const live = new Date(x.starts_at) <= now && new Date(x.ends_at) > now, done = new Date(x.ends_at) <= now
+  return `<div class="today"><div class="lbl2" style="margin-left:0">Today in the office</div>${items.map(x => { const live = new Date(x.starts_at) <= now && new Date(x.ends_at) > now, done = new Date(x.ends_at) <= now
     return `<div class="trow ${done ? 'done' : ''}"><time>${fTime(x.starts_at)}</time><div><b>${x.href ? `<a href="${esc(x.href)}">${esc(x.title)}</a>` : esc(x.title)}</b>${live ? ' <span class="pill">Now</span>' : ''}<br><span class="muted small">${esc(x.location || '')}</span></div></div>` }).join('')}</div>`
 }
+
+
+const evCard = e => { const dt = new Date(e.starts_at); return `<a class="ev" href="#/event/${esc(e.slug)}"><div class="im"><span class="dt"><small>${d(dt, { month: 'short' }).toUpperCase()}</small>${d(dt, { day: 'numeric' })}</span>${e.image_url ? `<img src="${esc(e.image_url)}" alt="" loading="lazy">` : 'KW MEMORIAL'}</div><div class="bd"><b>${esc(e.title)}</b><span class="muted small">${fTime(e.starts_at)}${e.location ? ' · ' + esc(e.location) : ''}</span><br><span class="pill soft">Register</span></div></a>` }
+
+const calState = { view: 'list', y: null, m: null, f: '' }
+const CLS = /class|training|workshop|orientation|clinic|risk management|mastermind|compliance|contract|lunch|certification|coaching|webinar|course/i
+const classify = i => i.kind === 'Event' ? 'Classes' : CLS.test(i.title) ? 'Classes' : /committee|connect|council/i.test(i.title) ? 'Committees' : /social|party|wine|happy|holiday|potluck|closed|closure/i.test(i.title) ? 'Social & office' : 'Other'
 
 const routes = {
   async home() {
@@ -141,35 +188,82 @@ const routes = {
     const next = pub.filter(x => new Date(x.starts_at) > now)
     const lead = live[0] || next[0]
     const card = lead ? `<div class="now"><span class="pill">${live[0] ? 'Happening now' : 'Up next'}</span><h2>${esc(lead.title)}</h2>
-      <div class="meta">${fFull(lead.starts_at)} – ${fTime(lead.ends_at)}<br>${esc(lead.location || '')}</div><a class="btn" href="${esc(lead.href)}">View details</a>
+      <div class="meta">${fFull(lead.starts_at)} – ${fTime(lead.ends_at)}<br>${esc(lead.location || '')}</div><a class="btn" href="${esc(lead.href)}" ${/^https?:/i.test(lead.href) ? 'target="_blank" rel="noopener"' : ''}>View details</a>
       ${live.length > 1 ? `<hr><div class="lbl">Also on now</div>${live.slice(1, 4).map(x => `<div class="row"><b>${esc(x.title)}</b><span class="meta small">${esc(x.location || '')} · until ${fTime(x.ends_at)}</span></div>`).join('')}` : ''}
       ${live[0] && next[0] ? `<hr><div class="meta">Up next: <b>${esc(next[0].title)}</b> · ${fTime(next[0].starts_at)}</div>` : ''}</div>` : `<div class="now"><span class="pill">All clear</span><h2>No events right now</h2><div class="meta">Check the calendar for what's coming.</div><a class="btn" href="#/calendar">Open calendar</a></div>`
     const feat = ev.filter(e => new Date(e.starts_at) > now).slice(0, 4)
-    const list = (feat.length ? feat : []).map(e => `<a class="up" href="#/event/${esc(e.slug)}">${e.image_url ? `<img src="${esc(e.image_url)}" alt="" loading="lazy">` : '<div class="ph">KW<br>Memorial</div>'}<div><b>${fDay(e.starts_at)}</b><span>${esc(e.title)}</span><br><span class="pill soft small">Register</span></div></a>`).join('')
-    app.innerHTML = `<h1>${greet()}${me?.first_name ? ', ' + esc(me.first_name) : ''}!</h1>
-      ${me || PREVIEW ? '<div class="search"><input id="gs" type="search" placeholder="Search events, videos, partners, forms and links…" autocomplete="off"><div id="gsr" class="sres" hidden></div></div>' : ''}
-      ${me || PREVIEW ? (me ? '' : '<div class="card"><b>Preview.</b> This is a look at the new agent hub. Real sign-in and personal data are switched on later.</div>') : '<div class="card"><b>Agents:</b> <a href="#/login"><u>sign in</u></a> to open the whole hub. Events below are open to everyone.</div>'}
-      <div class="hero">${card}<div>${list || empty('Event registrations will appear here.')}</div></div>
-      ${me || PREVIEW ? `${await todayStrip()}<h2>Jump to</h2><div class="tiles">${(() => { const p = pinsGet(); const sorted = [...TILES.filter(t => p.includes(t[0])), ...TILES.filter(t => !p.includes(t[0]))]; return sorted.map(t => tileHtml(t, p.includes(t[0]))).join('') })()}</div><p class="muted small">Tap ★ on any tile to keep it at the top.</p>` : ''}`
+    const open = me || PREVIEW
+    const p = pinsGet(); const sorted = [...TILES.filter(t => p.includes(t[0])), ...TILES.filter(t => !p.includes(t[0]))]
+    app.innerHTML = `<div class="hello"><div class="date">${d(new Date(), { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>${greet()}${me?.first_name ? ', ' + esc(me.first_name) : ''}!</h1></div>
+      ${open ? `<div class="search">${ic('search')}<input id="gs" type="search" placeholder="Search events, videos, partners, forms and links…" autocomplete="off"><div id="gsr" class="sres" hidden></div></div>` : ''}
+      ${open ? (me ? '' : '<div class="card"><b>Preview.</b> This is a look at the new agent hub. Real sign-in and personal data are switched on later.</div>') : '<div class="card"><b>Agents:</b> <a href="#/login"><u>sign in</u></a> to open the whole hub. Events below are open to everyone.</div>'}
+      <div class="hero">${card}${open ? await todayStrip(true) : '<div></div>'}</div>
+      ${feat.length ? `<h2>Upcoming events <a href="#/events">See all</a></h2><div class="evcards">${feat.map(evCard).join('')}</div>` : ''}
+      ${open ? `<h2>Jump to</h2><div class="tiles">${sorted.map(t => tileHtml(t, p.includes(t[0]))).join('')}</div><p class="muted small">Tap ★ on any tile to keep it at the top.</p>` : ''}`
     wireHub()
   },
 
   async calendar() {
-    const { ev, cal } = await upcoming(200)
-    const items = [...ev.map(e => ({ ...e, href: `#/event/${e.slug}`, kind: 'Event' })), ...cal.map(c => ({ ...c, href: c.url, kind: c.category || 'Calendar' }))].sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
-    const CLS = /class|training|workshop|orientation|clinic|risk management|mastermind|compliance|contract|lunch|certification|coaching|webinar|course/i
-    items.forEach(i => { if (i.kind === 'Calendar' || i.kind === 'Event') i.kind = i.kind === 'Event' ? 'Classes' : CLS.test(i.title) ? 'Classes' : /committee|connect|council/i.test(i.title) ? 'Committees' : /social|party|wine|happy|holiday|potluck|closed|closure/i.test(i.title) ? 'Social & office' : 'Other' })
+    const since = new Date(Date.now() - 62 * 864e5).toISOString()
+    const [{ data: ev }, { data: cal }] = await Promise.all([
+      sb.from('events').select('id,slug,title,starts_at,ends_at,location').gte('ends_at', since).order('starts_at').limit(500),
+      (me || PREVIEW) ? sb.from('calendar_events').select('id,title,starts_at,ends_at,location,url').gte('ends_at', since).order('starts_at').limit(1000) : Promise.resolve({ data: [] }),
+    ])
+    const evKeys = new Set((ev || []).map(e => new Date(e.starts_at).getTime() + '|' + (e.location || '').toLowerCase()))
+    const items = [...(ev || []).map(e => ({ ...e, href: `#/event/${e.slug}`, kind: 'Event' })),
+      ...(cal || []).filter(c => !evKeys.has(new Date(c.starts_at).getTime() + '|' + (c.location || '').toLowerCase())).map(c => ({ ...c, title: /^private event/i.test(c.title) ? 'Private event (room reserved)' : c.title, href: c.url, kind: 'Calendar' }))]
+      .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
+    items.forEach(i => { i.kind = classify(i) })
     const cats = ['Classes', 'Committees', 'Social & office', 'Other'].filter(c => items.some(i => i.kind === c))
-    const draw = f => {
-      let last = ''; const rows = items.filter(i => !f || i.kind === f).map(i => {
+    const nowD = new Date(); if (calState.y == null) { calState.y = +d(nowD, { year: 'numeric' }); calState.m = +d(nowD, { month: 'numeric' }) - 1 }
+    const link = i => i.href ? `<a href="${esc(i.href)}" ${/^https?:/i.test(i.href) ? 'target="_blank" rel="noopener"' : ''}>` : '<span>'
+    const endLink = i => i.href ? '</a>' : '</span>'
+    const drawList = list => {
+      const nowMs = Date.now(); let last = ''
+      return list.filter(i => new Date(i.ends_at) >= nowMs).map(i => {
         const k = dayKey(i.starts_at); const h = k !== last ? `<div class="day">${d(i.starts_at, { weekday: 'long', month: 'long', day: 'numeric' })}</div>` : ''; last = k
-        const t = i.href ? `<a href="${esc(safeUrl(i.href) === '#' ? i.href : i.href)}"><b>${esc(i.title)}</b></a>` : `<b>${esc(i.title)}</b>`
-        return `${h}<div class="tl"><time>${fTime(i.starts_at)}${i.ends_at ? ' – ' + fTime(i.ends_at) : ''}</time><div>${t}<br><span class="muted small">${esc(i.location || '')} <span class="tag">${esc(i.kind)}</span></span></div></div>`
-      }).join('')
-      document.getElementById('list').innerHTML = rows || empty('Nothing scheduled yet.')
+        return `${h}<div class="tl"><time>${fTime(i.starts_at)}${i.ends_at ? ' – ' + fTime(i.ends_at) : ''}</time><div>${link(i)}<b>${esc(i.title)}</b>${endLink(i)}<br><span class="muted small">${esc(i.location || '')} <span class="tag">${esc(i.kind)}</span></span></div></div>`
+      }).join('') || empty('Nothing scheduled.')
     }
-    app.innerHTML = `<h1>Calendar</h1><div class="chips" id="chips"><button class="chip on" data-f="">All</button>${cats.map(c => `<button class="chip" data-f="${esc(c)}">${esc(c)}</button>`).join('')}</div><div id="list"></div>`
-    document.querySelectorAll('.chip').forEach(b => b.onclick = () => { document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); draw(b.dataset.f) }); draw('')
+    const drawMonth = list => {
+      const { y, m } = calState; const first = new Date(Date.UTC(y, m, 1)); const lead = first.getUTCDay(); const dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
+      const by = {}; list.forEach(i => { const k = dayKey(i.starts_at); (by[k] ||= []).push(i) })
+      const todayK = dayKey(new Date()); const cells = []
+      for (let n = 0; n < Math.ceil((lead + dim) / 7) * 7; n++) {
+        const day = n - lead + 1; const dt = new Date(Date.UTC(y, m, day)); const out = day < 1 || day > dim
+        const k = `${String(dt.getUTCMonth() + 1).padStart(2, '0')}/${String(dt.getUTCDate()).padStart(2, '0')}/${dt.getUTCFullYear()}`
+        const es = by[k] || []
+        cells.push(`<div class="c ${out ? 'out' : ''} ${k === todayK ? 'today' : ''}"><span class="n">${dt.getUTCDate()}</span>${es.slice(0, 4).map(i => `${i.href ? link(i).replace('<a ', '<a class="e' + (i.kind === 'Classes' ? ' cl' : '') + '" ') : `<span class="e ${i.kind === 'Classes' ? 'cl' : ''}">`}${fTime(i.starts_at).replace(':00', '').replace(' ', '').toLowerCase()} ${esc(i.title)}${endLink(i)}`).join('')}${es.length > 4 ? `<div class="more">+${es.length - 4} more</div>` : ''}</div>`)
+      }
+      return `<div class="mhead"><button class="ghost" id="pm" aria-label="Previous month">‹</button><h3>${first.toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h3><button class="ghost" id="nm" aria-label="Next month">›</button><button class="ghost" id="tm">Today</button></div>
+        <div class="month">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => `<div class="dow">${x}</div>`).join('')}${cells.join('')}</div>`
+    }
+    const paint = () => {
+      const list = items.filter(i => !calState.f || i.kind === calState.f)
+      document.getElementById('cal').innerHTML = calState.view === 'month' ? drawMonth(list) : drawList(list)
+      document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === calState.view))
+      document.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === calState.f))
+      const step = n => { calState.m += n; if (calState.m < 0) { calState.m = 11; calState.y-- } if (calState.m > 11) { calState.m = 0; calState.y++ } paint() }
+      document.getElementById('pm')?.addEventListener('click', () => step(-1)); document.getElementById('nm')?.addEventListener('click', () => step(1))
+      document.getElementById('tm')?.addEventListener('click', () => { calState.y = +d(new Date(), { year: 'numeric' }); calState.m = +d(new Date(), { month: 'numeric' }) - 1; paint() })
+    }
+    app.innerHTML = `<div class="ph"><div><h1>Calendar</h1><p class="sub">Classes, committees, social and office events.</p></div><div class="noprint" style="display:flex;gap:10px;flex-wrap:wrap"><div class="seg"><button data-v="list">List</button><button data-v="month">Month</button></div><button class="ghost" id="pr">Print</button></div></div>
+      <div class="chips noprint"><button class="chip" data-f="">All</button>${cats.map(c => `<button class="chip" data-f="${esc(c)}">${esc(c)}</button>`).join('')}</div><div id="cal"></div>`
+    document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { calState.view = b.dataset.v; paint() })
+    document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { calState.f = b.dataset.f; paint() })
+    document.getElementById('pr').onclick = () => window.print()
+    paint()
+  },
+
+  async events() {
+    const now = new Date().toISOString()
+    const [{ data: up }, { data: past }] = await Promise.all([
+      sb.from('events').select('slug,title,starts_at,location,image_url').gte('ends_at', now).order('starts_at').limit(60),
+      sb.from('events').select('slug,title,starts_at,location,image_url').lt('ends_at', now).order('starts_at', { ascending: false }).limit(12),
+    ])
+    app.innerHTML = `<div class="ph"><div><h1>Events</h1><p class="sub">Register for classes, workshops and office events.</p></div><a class="btn ghost" href="#/calendar">Full calendar</a></div>
+      ${(up || []).length ? `<div class="evcards">${up.map(evCard).join('')}</div>` : empty('New events are posted here as soon as they are scheduled.')}
+      ${(past || []).length ? `<h2>Past events</h2><div class="evcards" style="opacity:.75">${past.map(evCard).join('')}</div>` : ''}`
   },
 
   async event(slug) {
@@ -185,10 +279,11 @@ const routes = {
     document.getElementById('cancel')?.addEventListener('click', async () => { const { error } = await sb.rpc('cancel_rsvp', { p_event: e.id }); error ? msg(error.message, 1) : msg('RSVP canceled.') })
   },
 
+
   async login() {
-    app.innerHTML = `<div class="hello"><img src="/logo.png" alt=""><h2>Welcome back</h2>
-      <p><button id="g">Continue with Google</button></p><p class="muted small">or get a one-time link by email</p>
-      <p><input id="em" type="email" placeholder="you@kw.com" style="max-width:300px"> <button class="ghost" id="ml">Email me a link</button></p><p id="msg"></p></div>`
+    app.innerHTML = `<div class="empty" style="max-width:420px;margin:0 auto"><img src="/logo.png" alt=""><h2 style="display:block;margin-bottom:4px">Welcome back</h2><p class="muted">Agents only. Use the email the office has on file.</p>
+      <p><button id="g" style="width:100%">Continue with Google</button></p><p class="muted small">or get a one-time link by email</p>
+      <p><input id="em" type="email" placeholder="you@kw.com"></p><p><button class="ghost" id="ml" style="width:100%">Email me a link</button></p><p id="msg"></p></div>`
     const msg = (t, bad) => { const m = document.getElementById('msg'); m.textContent = t; m.className = bad ? 'err' : 'ok' }
     document.getElementById('g').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } })
     document.getElementById('ml').onclick = async () => {
@@ -198,17 +293,14 @@ const routes = {
     }
   },
 
-  async agents() {
-    if (!need()) return
-    if (!me) { app.innerHTML = `<h1>Agents</h1>${lockedNote('The agent directory shows names, emails and phone numbers, so it stays locked until you sign in.')}`; return }
-    const { data } = await sb.from('contacts').select('first_name,last_name,email,phone,company,bio,photo_url,license_number').eq('label', 'active_agent').order('last_name').limit(1000)
-    const draw = q => {
-      const s = q.toLowerCase(); const r = (data || []).filter(a => !s || `${a.first_name} ${a.last_name} ${a.email}`.toLowerCase().includes(s))
-      document.getElementById('list').innerHTML = r.map(a => `<div class="card"><b>${esc(a.first_name)} ${esc(a.last_name)}</b><br><span class="muted small">${esc(a.company || '')}</span>
-        <p class="small">${a.phone ? `<a href="tel:${esc(a.phone)}">${esc(a.phone)}</a><br>` : ''}<a href="mailto:${esc(a.email)}">${esc(a.email)}</a></p></div>`).join('') || empty('No match.')
-    }
-    app.innerHTML = `<h1>Agents</h1><div class="bar"><input id="q" type="search" placeholder="Search name or email"></div><p class="muted small">${(data || []).length} agents</p><div id="list" class="grid"></div>`
-    document.getElementById('q').oninput = e => draw(e.target.value); draw('')
+  async agents() { const m = await import('./people.js'); return m.renderAgents(ctx()) },
+  async me() { const m = await import('./people.js'); return m.renderMe(ctx()) },
+  async myevents() { const m = await import('./people.js'); return m.renderMyEvents(ctx()) },
+  async settings() { const m = await import('./people.js'); return m.renderSettings(ctx()) },
+
+  async page(slug) {
+    const t = PAGES[slug] || 'Page'
+    app.innerHTML = `<div class="ph"><div><h1>${esc(t)}</h1></div></div><div class="card"><b>Being rebuilt.</b><p class="muted">This page is moving over from the old site and will be back soon. In the meantime, try the search on the <a href="#/"><u>home page</u></a> or the <a href="#/wall"><u>Resource Page</u></a>.</p></div>`
   },
 
   async reserve() {
@@ -228,16 +320,21 @@ const routes = {
     })
   },
 
+
   async admin(tab) { const { renderAdmin } = await import('./admin.js'); return renderAdmin({ sb, app, esc, me, fFull }, tab || 'events') },
 
-  async openhouses() { return postBoard('open_house_posts', 'Open Houses', 'open_date', [['address', 'Address'], ['time', 'Time (e.g. 1–3 PM)'], ['price', 'Price'], ['link', 'Listing link']], true) },
-  async offmarket() { return postBoard('off_market_posts', 'Off-Market', null, [['summary', 'Details (area, type, beds/baths)'], ['price', 'Price range'], ['contact', 'How to reach you']], false) },
+  async openhouses() { return postBoard('open_house_posts', 'Open House Exchange', 'open_date', [['address', 'Address'], ['time', 'Time (e.g. 1–3 PM)'], ['price', 'Price'], ['link', 'Listing link']], true) },
+  async offmarket() { return postBoard('off_market_posts', 'Exclusives (off-market listings)', null, [['summary', 'Details (area, type, beds/baths)'], ['price', 'Price range'], ['contact', 'How to reach you']], false) },
 
   async partners() {
     if (!need()) return
     const { data } = await sb.from('partners').select('name,category,contact_name,email,phone,website,offer,description,logo_url').eq('active', true).order('sort_order').order('name')
-    app.innerHTML = `<h1>Exclusives & Preferred Partners</h1><div class="grid">${(data || []).map(p => `<div class="card">${p.logo_url ? `<img class="th" style="object-fit:contain;background:#fff" src="${esc(p.logo_url)}" alt="" loading="lazy">` : ''}<b>${esc(p.name)}</b> <span class="tag">${esc(p.category || '')}</span><p>${esc(p.offer || p.description || '')}</p>
-      <p class="muted small">${esc(p.contact_name || '')}${p.phone ? ' · ' + esc(p.phone) : ''}</p>${p.website ? `<a href="${esc(safeUrl(p.website))}" target="_blank" rel="noopener"><u>Website</u></a>` : ''}</div>`).join('')}</div>`
+    const cats = [...new Set((data || []).map(p => p.category).filter(Boolean))].sort()
+    const draw = () => { const c = document.getElementById('c').value, q = document.getElementById('q').value.toLowerCase()
+      document.getElementById('list').innerHTML = (data || []).filter(p => (!c || p.category === c) && (!q || `${p.name} ${p.offer || ''} ${p.description || ''}`.toLowerCase().includes(q))).map(p => `<div class="card">${p.logo_url ? `<img class="th" style="object-fit:contain;background:#fff" src="${esc(p.logo_url)}" alt="" loading="lazy">` : ''}<b>${esc(p.name)}</b> <span class="tag">${esc(p.category || '')}</span><p>${esc(p.offer || p.description || '')}</p>
+      <p class="muted small">${esc(p.contact_name || '')}${p.phone ? ' · ' + esc(p.phone) : ''}</p>${p.website ? `<a href="${esc(safeUrl(p.website))}" target="_blank" rel="noopener"><u>Website</u></a>` : ''}</div>`).join('') || empty('No match.') }
+    app.innerHTML = `<div class="ph"><div><h1>Preferred Partners</h1><p class="sub">Trusted lenders, title companies, inspectors and vendors for our agents.</p></div></div><div class="bar"><input id="q" type="search" placeholder="Search partners"><select id="c"><option value="">All categories</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></div><div id="list" class="grid"></div>`
+    document.getElementById('q').oninput = draw; document.getElementById('c').onchange = draw; draw()
   },
 
   async videos() {
@@ -253,6 +350,7 @@ const routes = {
     app.innerHTML = `<h1>Training videos</h1><div class="bar"><input id="q" type="search" placeholder="Search videos or trainers"><select id="c"><option value="">All topics</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></div><p class="muted small" id="n"></p><div id="list" class="grid"></div>`
     document.getElementById('q').oninput = draw; document.getElementById('c').onchange = draw; draw()
   },
+
 
   async wall(name) {
     if (!need()) return
@@ -280,12 +378,12 @@ async function postBoard(table, title, dateCol, fields, hasDate) {
   })
 }
 
+
 async function route() {
   const [, base, ...rest] = location.hash.replace(/^#/, '').split('/')
   const fn = routes[base || 'home'] || routes.home
   const cur = '#/' + (base || '')
-  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === cur))
-  document.querySelectorAll('#tabbar a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === cur || (cur === '#/home' && a.getAttribute('href') === '#/')))
+  document.querySelectorAll('#tabbar a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === cur))
   try { await fn(rest.join('/')) } catch (e) { app.innerHTML = `<p class="err">Something went wrong. ${esc(e.message)}</p>` }
   window.scrollTo(0, 0)
 }
