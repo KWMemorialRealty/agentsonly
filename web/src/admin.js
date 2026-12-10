@@ -4,7 +4,7 @@ export async function renderAdmin(ctx, tab = 'events') {
   const { sb, app, esc, me, fFull } = ctx
   const [{ data: isAdm }, { data: isSuper }, { data: isFull }] = await Promise.all([sb.rpc('is_admin'), sb.rpc('is_super_user'), sb.rpc('is_full_admin')])
   if (!me || !isAdm) { app.innerHTML = '<h1>Admin</h1><div class="card">This area is for office admins.</div>'; return }
-  const tabs = [['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['rooms', 'Rooms'], ['agents', 'Agents'], ['creds', 'Credentials'], ['courses', 'Courses'], ...(isSuper ? [['roles', 'Admins']] : [])]
+  const tabs = [['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Agents'], ['creds', 'Credentials'], ['courses', 'Courses'], ...(isSuper ? [['roles', 'Admins']] : [])]
   const head = `<h1>Admin</h1><div class="chips">${tabs.map(([k, l]) => `<a class="chip ${k === tab ? 'on' : ''}" href="#/admin/${k}">${l}</a>`).join('')}</div>`
   const msg = (t, bad) => { const m = document.getElementById('msg'); if (m) { m.textContent = t; m.className = bad ? 'err' : 'ok' } }
   const slugify = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)
@@ -82,6 +82,30 @@ export async function renderAdmin(ctx, tab = 'events') {
     document.getElementById('f').onsubmit = async ev => { ev.preventDefault(); const f = fv(ev.target); f.description = f.description || null; const { error } = await sb.from('wall_of_value_links').insert({ ...f, active: true }); error ? msg(error.message, 1) : renderAdmin(ctx, 'links') }
     document.querySelectorAll('[data-tog]').forEach(b => b.onclick = async () => { await sb.from('wall_of_value_links').update({ active: b.dataset.on !== 'true' }).eq('id', b.dataset.tog); renderAdmin(ctx, 'links') })
     document.querySelectorAll('[data-fix]').forEach(b => b.onclick = async () => { const u = prompt('New link (https://…)'); if (u) { await sb.from('wall_of_value_links').update({ url: u }).eq('id', b.dataset.fix); renderAdmin(ctx, 'links') } })
+  }
+
+  if (tab === 'bookings') {
+    const [{ data: rooms }, { data: bk }] = await Promise.all([sb.from('rooms').select('id,name').order('name'), sb.from('bookings').select('id,room_id,contact_id,title,during,status,contacts(first_name,last_name,email,phone)').order('created_at', { ascending: false }).limit(500)])
+    const rn = Object.fromEntries((rooms || []).map(r => [r.id, r.name]))
+    const parse = x => { const m = /[\[(]"?([^,"]+)"?,"?([^,")\]]+)/.exec(x); return m ? [m[1], m[2]] : [] }
+    const rows = (bk || []).map(b => ({ b, r: parse(b.during) })).filter(x => x.r[0]).sort((a, c) => new Date(c.r[0]) - new Date(a.r[0]))
+    const now = new Date()
+    const fT = x => new Date(x).toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' })
+    const row = ({ b, r: [st, en] }) => `<div class="tl"><time>${fFull(st)}<br>to ${fT(en)}</time><div><b>${esc(rn[b.room_id] || 'Room')}</b> <span class="tag">${esc(b.status)}</span><br>${esc(b.contacts ? b.contacts.first_name + ' ' + b.contacts.last_name : b.title)}<span class="muted small">${b.contacts?.phone ? ' · ' + esc(b.contacts.phone) : ''}${b.contacts?.email ? ' · ' + esc(b.contacts.email) : ''}</span><br><button class="ghost" data-ed="${b.id}">Edit</button> ${b.status === 'confirmed' ? `<button class="ghost" data-cx="${b.id}">Cancel</button> ` : ''}<button class="ghost" data-del="${b.id}">Delete</button></div></div>`
+    const up = rows.filter(x => x.b.status === 'confirmed' && new Date(x.r[1]) > now).reverse(), past = rows.filter(x => !up.includes(x))
+    app.innerHTML = head + `<p class="muted">Every room booking, who made it, and when. Edit moves it to another time or room; Cancel frees the slot; Delete removes the record.</p><h2>Upcoming (${up.length})</h2>${up.map(row).join('') || '<div class="card muted">Nothing booked.</div>'}<h2>Past and canceled</h2>${past.slice(0, 80).map(row).join('')}
+      <dialog id="edlg"><form class="pm" id="ef" style="text-align:left"><h2 style="display:block;margin:0 0 8px">Edit booking</h2><input type="hidden" name="id"><label>Room</label><select name="room">${(rooms || []).map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select><label>Date</label><input type="date" name="day" required>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><label>Start</label><select name="start">${(() => { const o = []; for (let m = 7 * 60; m <= 20 * 60; m += 15) { const h = Math.floor(m / 60), n = m % 60; o.push(`<option value="${String(h).padStart(2, '0')}:${String(n).padStart(2, '0')}">${h > 12 ? h - 12 : h}:${String(n).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}</option>`) } return o.join('') })()}</select></div><div><label>Length</label><select name="len">${[[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']].map(([m, l]) => `<option value="${m}">${l}</option>`).join('')}</select></div></div>
+      <p><button>Save</button> <button type="button" class="ghost" id="ecl">Close</button></p><p id="msg"></p></form></dialog>`
+    const dlg = document.getElementById('edlg'), ef = document.getElementById('ef')
+    document.getElementById('ecl').onclick = () => dlg.close()
+    document.querySelectorAll('[data-ed]').forEach(x => x.onclick = () => { const { b, r: [st, en] } = rows.find(y => y.b.id === x.dataset.ed); const loc = chicagoLocal(st); ef.id.value = b.id; ef.room.value = b.room_id; ef.day.value = loc.slice(0, 10); ef.start.value = loc.slice(11, 16); const mins = Math.round((new Date(en) - new Date(st)) / 6e4); ef.len.value = [15, 30, 45, 60, 90, 120, 180, 240].includes(mins) ? mins : 60; document.getElementById('msg').textContent = ''; dlg.showModal() })
+    ef.onsubmit = async ev => { ev.preventDefault(); const v = fv(ef); const s = new Date(chicago(`${v.day}T${v.start}`)), e = new Date(s.getTime() + v.len * 6e4)
+      const { error } = await sb.from('bookings').update({ room_id: v.room, during: `[${s.toISOString()},${e.toISOString()})`, status: 'confirmed' }).eq('id', v.id)
+      if (error) msg(/overlap|exclusion/i.test(error.message) ? 'That room is already booked for part of that time.' : error.message, true); else { dlg.close(); renderAdmin(ctx, 'bookings') } }
+    document.querySelectorAll('[data-cx]').forEach(x => x.onclick = async () => { if (!confirm('Cancel this booking?')) return; await sb.from('bookings').update({ status: 'canceled' }).eq('id', x.dataset.cx); renderAdmin(ctx, 'bookings') })
+    document.querySelectorAll('[data-del]').forEach(x => x.onclick = async () => { if (!confirm('Permanently delete this booking record?')) return; await sb.from('bookings').delete().eq('id', x.dataset.del); renderAdmin(ctx, 'bookings') })
+    return
   }
 
   if (tab === 'rooms') {
