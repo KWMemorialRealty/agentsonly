@@ -411,6 +411,9 @@ const routes = {
   },
 
 
+  async cardform() { (await import('./cards.js')).renderCardForm(ctx()) },
+  async cards() { (await import('./cards.js')).renderCardInbox(ctx()) },
+
   async dept(slug) {
     if (!need()) return
     const href = u => /^https?:|^tel:|^mailto:/i.test(u || '') ? [esc(u), 'target="_blank" rel="noopener"'] : /^#\//.test(u || '') ? [esc(u), ''] : ['#', '']
@@ -433,6 +436,7 @@ const routes = {
     if (topics.length || kws.length) { const flt = [...topics.map(t => `category.eq."${t.replace(/"/g, '')}"`), ...kws.map(k => `title.ilike.*${k}*`)].join(','); const { data: vv } = await sb.from('training_videos').select('title,description,youtube_id,youtube_url,thumbnail_url,category,published_at').eq('active', true).or(flt).order('published_at', { ascending: false }).limit(12); vids = vv || [] }
     const wallSecs = (cats || []).map(c => ({ c, ls: (links || []).filter(l => l.category_id === c.id) })).filter(x => x.ls.length)
     app.innerHTML = `<div class="ph"><div><h1>${esc(dp.name)}</h1>${dp.blurb ? `<p class="sub">${esc(dp.blurb)}</p>` : ''}</div></div>
+      ${slug === 'accounting' && me && (await sb.rpc('can_view_cards')).data ? '<p><a class="btn" href="#/cards">Open the card forms inbox</a></p>' : ''}
       <h2>Who to contact</h2>${dp.email || dp.phone ? `<p>Department line: ${dp.email ? `<a href="mailto:${esc(dp.email)}"><u>${esc(dp.email)}</u></a>` : ''}${dp.email && dp.phone ? ' · ' : ''}${dp.phone ? `<a href="tel:${esc(dp.phone)}"><u>${esc(dp.phone)}</u></a>` : ''}</p>` : ''}
       <div class="dstaff">${(staff || []).filter(a => a.staff_group === dp.staff_group || (a.staff_also || []).includes(dp.staff_group)).map(person).join('') || '<p class="muted">Contacts will be listed here soon.</p>'}</div>
       ${(items || []).length ? `<h2>Quick links</h2><div class="grid">${items.map(card).join('')}</div>` : ''}
