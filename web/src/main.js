@@ -306,6 +306,15 @@ const routes = {
 
   async page(slug) {
     if (!need()) return
+    if (slug === 'leadership') {
+      const [{ STAFF_GROUPS }, { data: st }] = await Promise.all([import('./crm.js'), sb.from('contacts').select('first_name,last_name,photo_url,staff_group,staff_title,staff_blurb,staff_order').not('staff_group', 'is', null).eq('show_in_directory', true).order('staff_order')])
+      const fig = (a, lead) => `<figure class="pfig">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="${esc(a.first_name + ' ' + a.last_name)}" loading="lazy">` : `<div class="ph">${esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>`}<figcaption><b>${esc(a.first_name)} ${esc(a.last_name)}</b><span>${esc(a.staff_title || '')}</span>${lead && a.staff_blurb ? `<i>${esc(a.staff_blurb)}</i>` : ''}</figcaption></figure>`
+      const grp = g => (st || []).filter(a => a.staff_group === g)
+      const [lg, ...rest] = STAFF_GROUPS
+      app.innerHTML = `<div class="ph"><div><h1>Leadership &amp; Support Team</h1></div></div><div class="prose"><h2>Our Leadership</h2><p>${esc(lg[1])}</p><div class="org"><div class="org-row solo"><div class="org-figs">${grp(lg[0]).map(a => fig(a, 1)).join('')}</div></div></div>
+        <h2>Our Support Team</h2><p>Behind every successful agent is a team committed to making their business easier.</p><div class="org">${rest.filter(([g]) => grp(g).length).map(([g, d]) => `<div class="org-row"><div class="org-h"><b>${esc(g)}</b><p>${esc(d)}</p></div><div class="org-figs">${grp(g).map(a => fig(a)).join('')}</div></div>`).join('')}</div></div>`
+      return
+    }
     const { data: pg } = await sb.from('site_pages').select('slug,title,body').eq('slug', slug).maybeSingle()
     const isAdm = me ? (await sb.rpc('is_admin')).data : false
     if (!pg && !isAdm) { app.innerHTML = `<div class="ph"><div><h1>${esc(PAGES[slug] || 'Page')}</h1></div></div><div class="card"><b>Nothing here yet.</b><p class="muted">Check back soon or <a href="#/"><u>go to the home page</u></a>.</p></div>`; return }

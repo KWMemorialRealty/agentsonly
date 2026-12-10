@@ -1,6 +1,6 @@
 // Agent directory, "My Profile" (agents edit their own card), My Events and Settings.
 // Titles and certifications are set by the office only; the database enforces that too.
-const COLS = 'id,disc_profile,disc_report_url,first_name,last_name,email,phone,bio,photo_url,job_title,website,languages,specialties,designations,certifications,region,city,zip,linkedin,facebook,tiktok,instagram,youtube,show_in_directory'
+const COLS = 'id,disc_profile,disc_report_url,first_name,last_name,email,phone,bio,photo_url,job_title,website,languages,specialties,designations,certifications,region,city,zip,linkedin,facebook,tiktok,instagram,youtube,show_in_directory,staff_group,staff_title'
 const uniq = a => [...new Set(a.filter(Boolean))].sort((x, y) => String(x).localeCompare(String(y)))
 const list = v => (v || [])
 const splitCsv = s => (s || '').split(',').map(x => x.trim()).filter(Boolean)
@@ -13,7 +13,7 @@ export async function renderAgents(c) {
     app.innerHTML = `<div class="ph"><div><h1>Agent Directory</h1><p class="sub">Search the KW Memorial team by name, area, language, specialty and more.</p></div></div>${lockedNote('Agent names, photos and contact details stay private until you sign in.')}`
     return
   }
-  const { data } = await sb.from('contacts').select(COLS).eq('label', 'active_agent').order('last_name').limit(2000)
+  const { data } = await sb.from('contacts').select(COLS).or('label.eq.active_agent,staff_group.not.is.null').order('last_name').limit(2000)
   const rows = (data || []).filter(a => a.show_in_directory !== false)
   const F = [['zip', 'Zip code', uniq(rows.map(a => a.zip))], ['region', 'Region', uniq(rows.map(a => a.region))], ['city', 'City', uniq(rows.map(a => a.city))],
     ['languages', 'Languages', uniq(rows.flatMap(a => list(a.languages)))], ['specialties', 'Specialties', uniq(rows.flatMap(a => list(a.specialties)))],
@@ -21,30 +21,31 @@ export async function renderAgents(c) {
   const has = (a, k, v) => Array.isArray(a[k]) ? a[k].includes(v) : String(a[k] || '') === v
   const ini = a => ((a.first_name || '?')[0] + (a.last_name || '')[0]).toUpperCase()
   const pic = a => a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : esc(ini(a))
-  app.innerHTML = `<div class="ph"><div><h1>Agent Directory</h1><p class="sub" id="n"></p></div></div>
-    <div class="filters"><div><label for="q">Name</label><input id="q" type="search" placeholder="Search by name"></div>${F.map(([k, l, v]) => `<div><label for="f_${k}">${l}</label><select id="f_${k}"><option value="">All</option>${v.map(x => `<option>${esc(x)}</option>`).join('')}</select></div>`).join('')}<div style="align-self:end"><button class="ghost" id="clr">Clear</button></div></div>
+  app.innerHTML = `<div class="ph"><div><h1>KW Memorial Directory</h1><p class="sub" id="n"></p></div></div>
+    <div class="filters"><div><label for="grp">Show</label><select id="grp"><option value="">Everyone</option><option value="agents">Agents</option><option value="staff">Leadership &amp; staff</option></select></div><div><label for="q">Name</label><input id="q" type="search" placeholder="Search by name"></div>${F.map(([k, l, v]) => `<div><label for="f_${k}">${l}</label><select id="f_${k}"><option value="">All</option>${v.map(x => `<option>${esc(x)}</option>`).join('')}</select></div>`).join('')}<div style="align-self:end"><button class="ghost" id="clr">Clear</button></div></div>
     <div class="people" id="ppl"></div><dialog id="dlg"></dialog>`
   const draw = () => {
     const q = document.getElementById('q').value.toLowerCase().trim()
-    const r = rows.filter(a => (!q || `${a.first_name} ${a.last_name}`.toLowerCase().includes(q)) && F.every(([k]) => { const v = document.getElementById('f_' + k).value; return !v || has(a, k, v) }))
-    document.getElementById('n').textContent = `${r.length} agent${r.length === 1 ? '' : 's'}`
-    document.getElementById('ppl').innerHTML = r.map(a => `<div class="person"><button class="person" data-id="${a.id}" style="width:100%"><div class="ph2">${pic(a)}</div><b>${esc(a.first_name)} ${esc(a.last_name)}</b><span class="jt">${esc(a.job_title || '')}</span></button>
-      <div class="pc">${a.phone ? `<a href="tel:${esc(a.phone)}" aria-label="Call">${ic('phone')}</a>` : ''}<a href="mailto:${esc(a.email)}" aria-label="Email">${ic('mail')}</a></div></div>`).join('') || '<p class="muted">No agents match those filters.</p>'
+    const g = document.getElementById('grp').value
+    const r = rows.filter(a => (!g || (g === 'staff') === !!a.staff_group) && (!q || `${a.first_name} ${a.last_name}`.toLowerCase().includes(q)) && F.every(([k]) => { const v = document.getElementById('f_' + k).value; return !v || has(a, k, v) }))
+    document.getElementById('n').textContent = `${r.length} ${r.length === 1 ? 'person' : 'people'}`
+    document.getElementById('ppl').innerHTML = r.map(a => `<div class="person"><button class="person" data-id="${a.id}" style="width:100%"><div class="ph2">${pic(a)}</div><b>${esc(a.first_name)} ${esc(a.last_name)}</b><span class="jt">${esc(a.staff_title || a.job_title || '')}</span></button>
+      <div class="pc">${a.phone ? `<a href="tel:${esc(a.phone)}" aria-label="Call">${ic('phone')}</a>` : ''}${/\.invalid$/.test(a.email) ? '' : `<a href="mailto:${esc(a.email)}" aria-label="Email">${ic('mail')}</a>`}</div></div>`).join('') || '<p class="muted">No one matches those filters.</p>'
     document.querySelectorAll('button[data-id]').forEach(b => b.onclick = () => open(rows.find(x => x.id === b.dataset.id)))
   }
   const open = a => {
     const dlg = document.getElementById('dlg')
     const tags = (t, arr) => list(arr).length ? `<p class="small" style="text-align:center"><b>${t}</b><br>${list(arr).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</p>` : ''
-    dlg.innerHTML = `<div class="pm"><button class="ibtn x ghost" id="cl" aria-label="Close" style="position:absolute">✕</button><div class="ph2">${pic(a)}</div><h2 style="display:block;margin:0">${esc(a.first_name)} ${esc(a.last_name)}</h2><p class="muted">${esc(a.job_title || '')}${a.city ? ' · ' + esc(a.city) : ''}</p>
-      <div class="pc" style="margin-bottom:14px">${a.phone ? `<a href="tel:${esc(a.phone)}">${ic('phone')}</a>` : ''}<a href="mailto:${esc(a.email)}">${ic('mail')}</a></div>
+    dlg.innerHTML = `<div class="pm"><button class="ibtn x ghost" id="cl" aria-label="Close" style="position:absolute">✕</button><div class="ph2">${pic(a)}</div><h2 style="display:block;margin:0">${esc(a.first_name)} ${esc(a.last_name)}</h2><p class="muted">${esc(a.staff_title || a.job_title || '')}${a.city ? ' · ' + esc(a.city) : ''}</p>
+      <div class="pc" style="margin-bottom:14px">${a.phone ? `<a href="tel:${esc(a.phone)}">${ic('phone')}</a>` : ''}${/\.invalid$/.test(a.email) ? '' : `<a href="mailto:${esc(a.email)}">${ic('mail')}</a>`}</div>
       ${a.bio ? `<p>${esc(a.bio).replace(/\n/g, '<br>')}</p>` : ''}${a.disc_profile ? `<p><span class="tag">DISC · ${esc(a.disc_profile)}</span>${a.disc_report_url ? ` <a href="${esc(safeUrl(a.disc_report_url))}" target="_blank" rel="noopener"><u>Full report</u></a>` : ''}</p>` : ''}${tags('Specialties', a.specialties)}${tags('Designations', a.designations)}${tags('Certifications', a.certifications)}${tags('Languages', a.languages)}
       <p class="small" style="text-align:center">${a.website ? `<a href="${esc(safeUrl(a.website))}" target="_blank" rel="noopener"><u>Website</u></a> ` : ''}${SOC.filter(([k]) => a[k]).map(([k, l]) => `<a href="${esc(safeUrl(a[k]))}" target="_blank" rel="noopener"><u>${l}</u></a>`).join(' · ')}</p></div>`
     sb.from('host_ratings').select('stars,comment,created_at').eq('host_contact_id', a.id).order('created_at', { ascending: false }).limit(20).then(({ data: hr }) => { if (!hr || !hr.length) return; const avg = (hr.reduce((t, x) => t + x.stars, 0) / hr.length).toFixed(1); const box = document.createElement('div'); box.className = 'small'; box.style.cssText = 'text-align:center;margin:8px 0'; box.innerHTML = `<b>Open house host rating</b><br><span style="color:#c68637;font-size:18px">${'★'.repeat(Math.round(avg))}${'☆'.repeat(5 - Math.round(avg))}</span> <b>${avg}</b> <span class="muted">(${hr.length} rating${hr.length === 1 ? '' : 's'})</span>${hr.filter(x => x.comment).slice(0, 3).map(x => `<br><i class="muted">“${esc(x.comment)}”</i>`).join('')}`; dlg.querySelector('.pm').appendChild(box) })
     dlg.showModal(); document.getElementById('cl').onclick = () => dlg.close()
     dlg.onclick = e => { if (e.target === dlg) dlg.close() }
   }
-  document.getElementById('q').oninput = draw; F.forEach(([k]) => document.getElementById('f_' + k).onchange = draw)
-  document.getElementById('clr').onclick = () => { document.getElementById('q').value = ''; F.forEach(([k]) => { document.getElementById('f_' + k).value = '' }); draw() }
+  document.getElementById('q').oninput = draw; document.getElementById('grp').onchange = draw; F.forEach(([k]) => document.getElementById('f_' + k).onchange = draw)
+  document.getElementById('clr').onclick = () => { document.getElementById('q').value = ''; document.getElementById('grp').value = ''; F.forEach(([k]) => { document.getElementById('f_' + k).value = '' }); draw() }
   draw()
 }
 
