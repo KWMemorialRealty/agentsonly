@@ -82,9 +82,9 @@ export async function renderAdmin(ctx, tab = 'events') {
 
   if (tab === 'rooms') {
     const { data } = await sb.from('rooms').select('*').order('name')
-    app.innerHTML = head + `<form class="card" id="f"><h3 style="margin-top:0">Add a bookable room</h3><label>Room name</label><input name="name" required><label>Seats</label><input type="number" name="capacity" min="1"><label>Notes</label><input name="notes"><p><button>Add room</button></p><p id="msg"></p></form>
-      <h2>Rooms</h2>${(data || []).map(r => `<div class="tl"><time>${r.capacity ? 'Seats ' + r.capacity : ''}</time><div><b>${esc(r.name)}</b> ${r.active ? '' : '<span class="tag">hidden</span>'}<br><button class="ghost" data-tog="${r.id}" data-on="${r.active}">${r.active ? 'Hide' : 'Show'}</button></div></div>`).join('') || '<p class="muted">No rooms yet.</p>'}`
-    document.getElementById('f').onsubmit = async ev => { ev.preventDefault(); const f = fv(ev.target); const { error } = await sb.from('rooms').insert({ name: f.name, capacity: f.capacity ? +f.capacity : null, notes: f.notes || null, active: true }); error ? msg(error.message, 1) : renderAdmin(ctx, 'rooms') }
+    app.innerHTML = head + `<form class="card" id="f"><h3 style="margin-top:0">Add a bookable room</h3><label>Room name</label><input name="name" required><label>Photo link</label><input name="image_url" placeholder="https://…"><label>Default booking length (minutes)</label><input type="number" name="mins" value="60" min="15" step="15"><label>Notes</label><input name="notes"><p><button>Add room</button></p><p id="msg"></p></form>
+      <h2>Rooms</h2>${(data || []).map(r => `<div class="tl"><time>${r.default_minutes} min</time><div><b>${esc(r.name)}</b> ${r.active ? '' : '<span class="tag">hidden</span>'}<br><button class="ghost" data-tog="${r.id}" data-on="${r.active}">${r.active ? 'Hide' : 'Show'}</button></div></div>`).join('') || '<p class="muted">No rooms yet.</p>'}`
+    document.getElementById('f').onsubmit = async ev => { ev.preventDefault(); const f = fv(ev.target); const { error } = await sb.from('rooms').insert({ name: f.name, image_url: f.image_url || null, default_minutes: +f.mins || 60, notes: f.notes || null, active: true }); error ? msg(error.message, 1) : renderAdmin(ctx, 'rooms') }
     document.querySelectorAll('[data-tog]').forEach(b => b.onclick = async () => { await sb.from('rooms').update({ active: b.dataset.on !== 'true' }).eq('id', b.dataset.tog); renderAdmin(ctx, 'rooms') })
   }
 

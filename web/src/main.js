@@ -305,21 +305,29 @@ const routes = {
 
   async reserve() {
     if (!need()) return
-    const from = new Date(Date.now() - 3600e3).toISOString()
-    const [{ data: rooms }, { data: bk }] = await Promise.all([sb.from('rooms').select('id,name,capacity,notes').eq('active', true).order('name'), sb.from('bookings').select('id,room_id,contact_id,title,during,status').eq('status', 'confirmed').order('created_at', { ascending: false }).limit(300)])
+    const [{ data: rooms }, { data: bk }] = await Promise.all([sb.from('rooms').select('id,name,notes,image_url,default_minutes').eq('active', true).order('name'), sb.from('bookings').select('id,room_id,contact_id,title,during,status').eq('status', 'confirmed').order('created_at', { ascending: false }).limit(300)])
     const rn = Object.fromEntries((rooms || []).map(r => [r.id, r.name]))
     const parse = s => { const m = /[\[(]"?([^,"]+)"?,"?([^,")\]]+)/.exec(s); return m ? [m[1], m[2]] : [] }
-    app.innerHTML = `<h1>Reserve a room</h1>${!me ? lockedNote('You can browse rooms here; booking opens after sign-in.') : ''}${(rooms || []).length && me ? `<form class="card" id="f"><label>Room</label><select name="room">${rooms.map(r => `<option value="${r.id}">${esc(r.name)}${r.capacity ? ` (seats ${r.capacity})` : ''}</option>`).join('')}</select>
-      <label>What for?</label><input name="title" required placeholder="Listing appointment, client meeting…"><label>Start</label><input type="datetime-local" name="s" required><label>End</label><input type="datetime-local" name="e" required><p><button>Book it</button></p><p id="msg"></p></form>` : empty(me ? 'Rooms will be added soon.' : '')}${(rooms || []).length && !me ? `<div class="grid">${rooms.map(x => `<div class="card"><b>${esc(x.name)}</b><br><span class="muted small">${x.capacity ? 'Seats ' + x.capacity : ''}</span></div>`).join('')}</div>` : ''}
-      <h2>Upcoming bookings</h2>${(bk || []).map(b => ({ b, r: parse(b.during) })).filter(({ r }) => r[1] && new Date(r[1]) > new Date(from)).sort((x, y) => new Date(x.r[0]) - new Date(y.r[0])).map(({ b, r: [s] }) => { return `<div class="tl"><time>${s ? fFull(s) : ''}</time><div><b>${esc(b.title)}</b><br><span class="muted small">${esc(rn[b.room_id] || '')}${me && b.contact_id === me.id ? ' · yours' : ''}</span></div></div>` }).join('') || empty('No bookings yet.')}`
-    document.getElementById('f')?.addEventListener('submit', async ev => {
-      ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target)); const s = new Date(f.s), e = new Date(f.e)
-      const m = document.getElementById('msg'); if (!(e > s)) { m.className = 'err'; m.textContent = 'End must be after start.'; return }
-      const { error } = await sb.from('bookings').insert({ room_id: f.room, contact_id: me.id, title: f.title, during: `[${s.toISOString()},${e.toISOString()})`, status: 'confirmed' })
+    const mine = (bk || []).map(b => ({ b, r: parse(b.during) })).filter(({ r }) => r[1] && new Date(r[1]) > new Date()).sort((x, y) => new Date(x.r[0]) - new Date(y.r[0]))
+    const today = d(new Date(), { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/(\d+)\/(\d+)\/(\d+)/, '$3-$1-$2')
+    app.innerHTML = `<div class="ph"><div><h1>Reserve</h1><p class="sub">Pick a room, choose a time, done. Open Monday to Friday, 8:30 AM to 5:30 PM.</p></div></div>${!me ? lockedNote('You can browse the rooms here; booking opens after sign-in.') : ''}
+      <div class="evcards">${(rooms || []).map(r => `<div class="ev"><div class="im">${r.image_url ? `<img src="${esc(r.image_url)}" alt="" loading="lazy">` : ''}</div><div class="bd"><b>${esc(r.name)}</b><span class="muted small">${r.default_minutes >= 60 ? r.default_minutes / 60 + ' hr' : r.default_minutes + ' min'} booking</span>${me ? `<br><button data-book="${r.id}" style="margin-top:8px">Book</button>` : ''}</div></div>`).join('') || empty('Rooms will be added soon.')}</div>
+      <dialog id="dlg"><form class="pm" id="f" style="text-align:left"><h2 id="rt" style="display:block;margin:0 0 8px"></h2><input type="hidden" name="room"><label>What for?</label><input name="title" required placeholder="Listing appointment, client meeting…"><label>Date</label><input type="date" name="day" required min="${today}" value="${today}">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><label>Start</label><input type="time" name="start" required min="08:30" max="17:30" step="900"></div><div><label>Length</label><select name="len">${[[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']].map(([m, l]) => `<option value="${m}">${l}</option>`).join('')}</select></div></div>
+        <p><button>Book it</button> <button type="button" class="ghost" id="cl">Cancel</button></p><p id="msg"></p></form></dialog>
+      <h2>Upcoming bookings</h2>${mine.map(({ b, r: [s, e] }) => `<div class="tl"><time>${fFull(s)}<br>to ${fTime(e)}</time><div><b>${esc(b.title)}</b><br><span class="muted small">${esc(rn[b.room_id] || '')}${me && b.contact_id === me.id ? ' · yours' : ''}</span>${me && b.contact_id === me.id ? ` <button class="ghost" data-x="${b.id}">Cancel</button>` : ''}</div></div>`).join('') || empty('No bookings yet.')}`
+    const dlg = document.getElementById('dlg'), f = document.getElementById('f')
+    document.querySelectorAll('[data-book]').forEach(b => b.onclick = () => { const r = rooms.find(x => x.id === b.dataset.book); f.room.value = r.id; document.getElementById('rt').textContent = r.name; f.len.value = String(r.default_minutes); document.getElementById('msg').textContent = ''; dlg.showModal() })
+    document.getElementById('cl').onclick = () => dlg.close()
+    document.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => { if (!confirm('Cancel this booking?')) return; await sb.from('bookings').update({ status: 'canceled' }).eq('id', b.dataset.x); routes.reserve() })
+    f.onsubmit = async ev => {
+      ev.preventDefault(); const v = Object.fromEntries(new FormData(f)); const m = document.getElementById('msg')
+      const s = new Date(`${v.day}T${v.start}`), e = new Date(s.getTime() + v.len * 60000)
+      if (s < new Date()) { m.className = 'err'; m.textContent = 'That time has already passed.'; return }
+      const { error } = await sb.from('bookings').insert({ room_id: v.room, contact_id: me.id, title: v.title, during: `[${s.toISOString()},${e.toISOString()})`, status: 'confirmed' })
       if (error) { m.className = 'err'; m.textContent = /overlap|exclusion/i.test(error.message) ? 'That room is already booked for part of that time.' : error.message } else routes.reserve()
-    })
+    }
   },
-
 
   async admin(tab) { const { renderAdmin } = await import('./admin.js'); return renderAdmin({ sb, app, esc, me, fFull }, tab || 'events') },
 
