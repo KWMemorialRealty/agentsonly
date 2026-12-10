@@ -71,7 +71,10 @@ async function upcoming(limit = 40) {
     sb.from('events').select('id,slug,title,starts_at,ends_at,location,image_url').gte('ends_at', now).order('starts_at').limit(limit),
     (me || PREVIEW) ? sb.from('calendar_events').select('id,title,starts_at,ends_at,location,url,category').gte('ends_at', now).order('starts_at').limit(limit) : Promise.resolve({ data: [] }),
   ])
-  return { ev: ev || [], cal: cal || [] }
+  const evKeys = new Set((ev || []).map(e => new Date(e.starts_at).getTime() + '|' + (e.location || '').toLowerCase()))
+  const tidy = (cal || []).filter(c => !evKeys.has(new Date(c.starts_at).getTime() + '|' + (c.location || '').toLowerCase()))
+    .map(c => (/^private event/i.test(c.title) ? { ...c, title: 'Private event (room reserved)' } : c))
+  return { ev: ev || [], cal: tidy }
 }
 
 const pinsGet = () => { try { return JSON.parse(localStorage.getItem('pins') || '[]') } catch { return [] } }
@@ -119,7 +122,7 @@ async function todayStrip() {
     me ? sb.from('bookings').select('title,during,room_id').eq('status', 'confirmed').limit(200) : Promise.resolve({ data: [] }),
   ])
   const seen = new Set(); const items = []
-  for (const x of [...(ev.data || []).map(e => ({ ...e, href: '#/event/' + e.slug })), ...(cal.data || [])]) { const k = x.title.toLowerCase().slice(0, 18) + new Date(x.starts_at).getTime(); if (seen.has(k)) continue; seen.add(k); items.push(x) }
+  for (const x of [...(ev.data || []).map(e => ({ ...e, href: '#/event/' + e.slug })), ...(cal.data || []).map(c => (/^private event/i.test(c.title) ? { ...c, title: 'Private event (room reserved)' } : c))]) { if (!x.href && (ev.data || []).some(e => new Date(e.starts_at).getTime() === new Date(x.starts_at).getTime() && (e.location || '') === (x.location || ''))) continue; const k = x.title.toLowerCase().slice(0, 18) + new Date(x.starts_at).getTime(); if (seen.has(k)) continue; seen.add(k); items.push(x) }
   items.sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
   if (!items.length) return ''
   const now = Date.now()
@@ -132,8 +135,9 @@ const routes = {
     const { ev, cal } = await upcoming(12)
     const now = Date.now()
     const all = [...cal.map(c => ({ ...c, href: c.url || '#/calendar' })), ...ev.map(e => ({ ...e, href: `#/event/${e.slug}` }))].filter(x => x.ends_at).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
-    const live = all.filter(x => new Date(x.starts_at) <= now)
-    const next = all.filter(x => new Date(x.starts_at) > now)
+    const pub = all.filter(x => !/^private event/i.test(x.title))
+    const live = pub.filter(x => new Date(x.starts_at) <= now)
+    const next = pub.filter(x => new Date(x.starts_at) > now)
     const lead = live[0] || next[0]
     const card = lead ? `<div class="now"><span class="pill">${live[0] ? 'Happening now' : 'Up next'}</span><h2>${esc(lead.title)}</h2>
       <div class="meta">${fFull(lead.starts_at)} – ${fTime(lead.ends_at)}<br>${esc(lead.location || '')}</div><a class="btn" href="${esc(lead.href)}">View details</a>
