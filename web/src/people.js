@@ -1,6 +1,6 @@
 // Agent directory, "My Profile" (agents edit their own card), My Events and Settings.
 // Titles and certifications are set by the office only; the database enforces that too.
-const COLS = 'id,first_name,last_name,email,phone,bio,photo_url,job_title,website,languages,specialties,designations,certifications,region,city,zip,linkedin,facebook,tiktok,instagram,youtube,show_in_directory'
+const COLS = 'id,disc_profile,disc_report_url,first_name,last_name,email,phone,bio,photo_url,job_title,website,languages,specialties,designations,certifications,region,city,zip,linkedin,facebook,tiktok,instagram,youtube,show_in_directory'
 const uniq = a => [...new Set(a.filter(Boolean))].sort((x, y) => String(x).localeCompare(String(y)))
 const list = v => (v || [])
 const splitCsv = s => (s || '').split(',').map(x => x.trim()).filter(Boolean)
@@ -37,7 +37,7 @@ export async function renderAgents(c) {
     const tags = (t, arr) => list(arr).length ? `<p class="small" style="text-align:center"><b>${t}</b><br>${list(arr).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</p>` : ''
     dlg.innerHTML = `<div class="pm"><button class="ibtn x ghost" id="cl" aria-label="Close" style="position:absolute">✕</button><div class="ph2">${pic(a)}</div><h2 style="display:block;margin:0">${esc(a.first_name)} ${esc(a.last_name)}</h2><p class="muted">${esc(a.job_title || '')}${a.city ? ' · ' + esc(a.city) : ''}</p>
       <div class="pc" style="margin-bottom:14px">${a.phone ? `<a href="tel:${esc(a.phone)}">${ic('phone')}</a>` : ''}<a href="mailto:${esc(a.email)}">${ic('mail')}</a></div>
-      ${a.bio ? `<p>${esc(a.bio).replace(/\n/g, '<br>')}</p>` : ''}${tags('Specialties', a.specialties)}${tags('Designations', a.designations)}${tags('Certifications', a.certifications)}${tags('Languages', a.languages)}
+      ${a.bio ? `<p>${esc(a.bio).replace(/\n/g, '<br>')}</p>` : ''}${a.disc_profile ? `<p><span class="tag">DISC · ${esc(a.disc_profile)}</span>${a.disc_report_url ? ` <a href="${esc(safeUrl(a.disc_report_url))}" target="_blank" rel="noopener"><u>Full report</u></a>` : ''}</p>` : ''}${tags('Specialties', a.specialties)}${tags('Designations', a.designations)}${tags('Certifications', a.certifications)}${tags('Languages', a.languages)}
       <p class="small" style="text-align:center">${a.website ? `<a href="${esc(safeUrl(a.website))}" target="_blank" rel="noopener"><u>Website</u></a> ` : ''}${SOC.filter(([k]) => a[k]).map(([k, l]) => `<a href="${esc(safeUrl(a[k]))}" target="_blank" rel="noopener"><u>${l}</u></a>`).join(' · ')}</p></div>`
     dlg.showModal(); document.getElementById('cl').onclick = () => dlg.close()
     dlg.onclick = e => { if (e.target === dlg) dlg.close() }
@@ -64,6 +64,7 @@ export async function renderMe(c) {
         <div><label style="margin-top:0">Photo</label><input type="file" id="file" accept="image/*"><p class="muted small" style="margin:6px 0 0">A clear head-and-shoulders picture works best.</p></div></div>
       <label>Name</label><input value="${esc(a.first_name)} ${esc(a.last_name)}" disabled><p class="muted small">Your title: <b>${esc(a.job_title || 'none yet')}</b>${list(a.certifications).length ? ' · Certifications: <b>' + list(a.certifications).map(esc).join(', ') + '</b>' : ''}${list(a.designations).length ? ' · Designations: <b>' + list(a.designations).map(esc).join(', ') + '</b>' : ''}. The office assigns these. Ask the front desk to change them.</p>
       ${f('phone', 'Phone')}<label>About me</label><textarea name="bio" rows="5">${esc(a.bio || '')}</textarea>${f('website', 'Website', 'https://…')}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px"><div><label>DISC profile</label><input name="disc_profile" value="${esc(a.disc_profile || '')}" placeholder="e.g. DI, S, CS" maxlength="20"></div>${f('disc_report_url', 'Link to your DISC report', 'https://…')}</div>
       ${ar('languages', 'Languages', 'English, Spanish')}${ar('specialties', 'Specialties', 'First-time buyers, luxury')}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px">${f('region', 'Region')}${f('city', 'City')}${f('zip', 'Zip code')}</div>
       ${SOC.map(([k, l]) => f(k, l + ' link', 'https://…')).join('')}
@@ -84,7 +85,7 @@ export async function renderMe(c) {
   }
   document.getElementById('f').onsubmit = async ev => {
     ev.preventDefault(); const v = Object.fromEntries(new FormData(ev.target)); const url = s => { s = (s || '').trim(); return !s ? null : /^https?:\/\//i.test(s) ? s : 'https://' + s }
-    const row = { phone: v.phone || null, bio: v.bio || null, website: url(v.website), languages: splitCsv(v.languages), specialties: splitCsv(v.specialties), region: v.region || null, city: v.city || null, zip: v.zip || null, show_in_directory: !!v.show }
+    const row = { disc_profile: (v.disc_profile || '').trim().toUpperCase() || null, disc_report_url: url(v.disc_report_url), phone: v.phone || null, bio: v.bio || null, website: url(v.website), languages: splitCsv(v.languages), specialties: splitCsv(v.specialties), region: v.region || null, city: v.city || null, zip: v.zip || null, show_in_directory: !!v.show }
     SOC.forEach(([k]) => { row[k] = url(v[k]) })
     const { error } = await sb.from('contacts').update(row).eq('id', me.id); if (error) return msg(error.message, 1)
     const r2 = await savePrivate(sb, me.id, ev.target); r2.error ? msg(r2.error.message, 1) : msg('Saved. Your card is up to date.')

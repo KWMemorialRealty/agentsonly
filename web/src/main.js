@@ -46,7 +46,7 @@ const KWLOGOS = 'https://drive.google.com/drive/folders/1mI4IRLJXSiz7BKeCXAzJDkk
 const MENU = [
   ['Departments', null, [
     ['Accounting', '#/wall/Listings and transactions', 'Get paid, commission, transactions'], ['Compliance', '#/wall/Contracts and compliance'], ['Leadership', '#/page/leadership'],
-    ['Marketing Support', '#/wall/Marketing and listing tools'], ['Preferred Partners', '#/partners', 'Lenders, title, inspectors and more'], ['Tech Support', '#/wall/Tech help']]],
+    ['Marketing Support', '#/wall/Marketing and listing tools'], ['Preferred Partners', '#/partners', 'Lenders, title, inspectors and more'], ['Tech Support', '#/page/tech']]],
   ['Calendar', null, [['Calendar', '#/calendar', 'List, month and print'], ['Events', '#/events', 'Register for classes and events']]],
   ['Command', 'https://agent.kw.com', null],
   ['Reserve', '#/reserve', null],
@@ -66,7 +66,7 @@ const TILES = [
   ['Agents', '#/agents', 'agents'], ['Reserve', '#/reserve', 'reserve'], ['Calendar', '#/calendar', 'calendar'], ['Events', '#/events', 'events'],
   ['Command', 'https://agent.kw.com', 'command'], ['Exclusives', '#/offmarket', 'exclusives'], ['Open Houses', '#/openhouses', 'oh'], ['Preferred Partners', '#/partners', 'handshake'],
   ['Training Videos', '#/videos', 'play'], ['Courses', '#/courses', 'school'], ['Get Paid', '#/wall/Listings and transactions', 'pay'], ['Compliance', '#/wall/Contracts and compliance', 'shield'],
-  ['Tech Help', '#/wall/Tech help', 'tech'], ['Office', '#/page/office', 'office'], ['Resources', '#/wall', 'resources'], ['Community', '#/wall/Community and social', 'group'],
+  ['Tech Help', '#/page/tech', 'tech'], ['Office', '#/page/office', 'office'], ['Resources', '#/wall', 'resources'], ['Community', '#/wall/Community and social', 'group'],
 ]
 
 const c0 = { isAdmin: false }
@@ -305,9 +305,20 @@ const routes = {
   async settings() { const m = await import('./people.js'); return m.renderSettings(ctx()) },
 
   async page(slug) {
-    const t = PAGES[slug] || 'Page'
-    app.innerHTML = `<div class="ph"><div><h1>${esc(t)}</h1></div></div><div class="card"><b>Being rebuilt.</b><p class="muted">This page is moving over from the old site and will be back soon. In the meantime, try the search on the <a href="#/"><u>home page</u></a> or the <a href="#/wall"><u>Resource Page</u></a>.</p></div>`
+    if (!need()) return
+    const { data: pg } = await sb.from('site_pages').select('slug,title,body').eq('slug', slug).maybeSingle()
+    const isAdm = me ? (await sb.rpc('is_admin')).data : false
+    if (!pg && !isAdm) { app.innerHTML = `<div class="ph"><div><h1>${esc(PAGES[slug] || 'Page')}</h1></div></div><div class="card"><b>Nothing here yet.</b><p class="muted">Check back soon or <a href="#/"><u>go to the home page</u></a>.</p></div>`; return }
+    const title = pg?.title || PAGES[slug] || slug
+    app.innerHTML = `<div class="ph"><div><h1>${esc(title)}</h1></div>${isAdm ? '<button class="ghost" id="pe">Edit this page</button>' : ''}</div><div class="prose" id="pb">${pg?.body || '<p class="muted">Empty page. Click Edit to add content.</p>'}</div>
+      <dialog id="ped" style="width:min(900px,96vw)"><form class="pm" id="pf" style="text-align:left"><h2 style="display:block;margin:0 0 6px">Edit ${esc(title)}</h2><label>Title</label><input name="title" required value="${esc(title)}"><label>Content (HTML)</label><textarea name="body" rows="18" style="font-family:monospace;font-size:12px"></textarea><p class="muted small">Use h2/h3 headings, p paragraphs, a links, img pictures. A button link: &lt;a class="btn" href="…"&gt;Label&lt;/a&gt;.</p><p><button>Save page</button> <button type="button" class="ghost" id="pc">Cancel</button></p><p id="pm"></p></form></dialog>`
+    if (isAdm) {
+      const dlg = document.getElementById('ped'), f = document.getElementById('pf'); f.body.value = pg?.body || ''
+      document.getElementById('pe').onclick = () => dlg.showModal(); document.getElementById('pc').onclick = () => dlg.close()
+      f.onsubmit = async ev => { ev.preventDefault(); const { error } = await sb.from('site_pages').upsert({ slug, title: f.title.value, body: f.body.value, updated_at: new Date().toISOString() }); error ? (document.getElementById('pm').textContent = error.message) : (dlg.close(), routes.page(slug)) }
+    }
   },
+
 
   async reserve() {
     if (!need()) return
@@ -356,9 +367,13 @@ const routes = {
     const { data } = await sb.from('partners').select('name,category,contact_name,email,phone,website,offer,description,logo_url').eq('active', true).order('sort_order').order('name')
     const cats = [...new Set((data || []).map(p => p.category).filter(Boolean))].sort()
     const draw = () => { const c = document.getElementById('c').value, q = document.getElementById('q').value.toLowerCase()
-      document.getElementById('list').innerHTML = (data || []).filter(p => (!c || p.category === c) && (!q || `${p.name} ${p.offer || ''} ${p.description || ''}`.toLowerCase().includes(q))).map(p => `<div class="card">${p.logo_url ? `<img class="th" style="object-fit:contain;background:#fff" src="${esc(p.logo_url)}" alt="" loading="lazy">` : ''}<b>${esc(p.name)}</b> <span class="tag">${esc(p.category || '')}</span><p>${esc(p.offer || p.description || '')}</p>
-      <p class="muted small">${esc(p.contact_name || '')}${p.phone ? ' · ' + esc(p.phone) : ''}</p>${p.website ? `<a href="${esc(safeUrl(p.website))}" target="_blank" rel="noopener"><u>Website</u></a>` : ''}</div>`).join('') || empty('No match.') }
-    app.innerHTML = `<div class="ph"><div><h1>Preferred Partners</h1><p class="sub">Trusted lenders, title companies, inspectors and vendors for our agents.</p></div></div><div class="bar"><input id="q" type="search" placeholder="Search partners"><select id="c"><option value="">All categories</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></div><div id="list" class="grid"></div>`
+      const r = (data || []).filter(p => (!c || p.category === c) && (!q || `${p.name} ${p.category || ''} ${p.offer || ''} ${p.description || ''}`.toLowerCase().includes(q)))
+      document.getElementById('list').innerHTML = r.map((p, i) => `<button class="ptile" data-p="${(data || []).indexOf(p)}"><span class="pl">${p.logo_url ? `<img src="${esc(p.logo_url)}" alt="" loading="lazy">` : `<span class="pn">${esc((p.name || '?')[0])}</span>`}</span><b>${esc(p.name)}</b><span class="tag">${esc(p.category || '')}</span><span class="po">${esc(p.offer || p.description || '')}</span><span class="pm2">Tap for details</span></button>`).join('') || empty('No match.')
+      document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const p = data[+b.dataset.p]; const dlg = document.getElementById('pd')
+        dlg.innerHTML = `<div class="vh"><b>${esc(p.name)}</b><button class="ghost" id="px" aria-label="Close">✕</button></div>${p.logo_url ? `<img src="${esc(p.logo_url)}" alt="" style="max-height:90px;max-width:100%;object-fit:contain;margin:6px 0">` : ''}<p><span class="tag">${esc(p.category || '')}</span></p>${p.offer ? `<h3 style="margin:8px 0 2px">Offer for our agents</h3><p style="white-space:pre-wrap">${esc(p.offer)}</p>` : ''}${p.description ? `<p style="white-space:pre-wrap">${esc(p.description)}</p>` : ''}${p.contact_name ? `<p><b>${esc(p.contact_name)}</b></p>` : ''}<p>${p.phone ? `<a class="btn ghost" href="tel:${esc(p.phone)}">Call ${esc(p.phone)}</a> ` : ''}${p.email ? `<a class="btn ghost" href="mailto:${esc(p.email)}">Email</a> ` : ''}${p.website ? `<a class="btn" href="${esc(safeUrl(p.website))}" target="_blank" rel="noopener">Website</a>` : ''}</p>`
+        dlg.showModal(); document.getElementById('px').onclick = () => dlg.close() }) }
+    app.innerHTML = `<div class="ph"><div><h1>Preferred Partners</h1><p class="sub">Trusted lenders, title companies, inspectors and vendors for our agents.</p></div></div><div class="bar"><input id="q" type="search" placeholder="Search partners"><select id="c"><option value="">All categories</option>${cats.map(c => `<option>${esc(c)}</option>`).join('')}</select></div><div id="list" class="ptiles"></div><dialog id="pd" class="vd" style="width:min(520px,94vw)"></dialog>`
+    document.getElementById('pd').addEventListener('click', e => { if (e.target.id === 'pd') e.target.close() })
     document.getElementById('q').oninput = draw; document.getElementById('c').onchange = draw; draw()
   },
 
@@ -396,9 +411,15 @@ const routes = {
     if (!need()) return
     const [{ data: cats }, { data: links }] = await Promise.all([sb.from('wall_of_value_categories').select('id,name,sort_order').order('sort_order'), sb.from('wall_of_value_links').select('category_id,title,url,description').eq('active', true).order('sort_order')])
     const pick = name ? (cats || []).filter(c => c.name === decodeURIComponent(name)) : cats || []
-    app.innerHTML = `<h1>${name ? esc(decodeURIComponent(name)) : 'Wall of Value'}</h1>${pick.map(c => `${name ? '' : `<h3>${esc(c.name)}</h3>`}<div class="grid">${(links || []).filter(l => l.category_id === c.id).map(l => {
-      const ext = /^https?:/i.test(l.url || ''); return `<a class="card" href="${ext ? esc(l.url) : '#'}" ${ext ? 'target="_blank" rel="noopener"' : ''}><b>${esc(l.title)}</b><br><span class="muted small">${esc(l.description || (ext ? '' : 'Page moving to the new site'))}</span></a>`}).join('') || empty('Nothing here yet.')}</div>`).join('')}`
+    const href = u => /^https?:|^tel:|^mailto:/i.test(u || '') ? [esc(u), 'target="_blank" rel="noopener"'] : /^#\//.test(u || '') ? [esc(u), ''] : ['#', '']
+    const draw = () => { const q = document.getElementById('q').value.trim().toLowerCase(); let n = 0
+      document.getElementById('wl').innerHTML = pick.map(c => { const ls = (links || []).filter(l => l.category_id === c.id && (!q || `${l.title} ${l.description || ''} ${c.name}`.toLowerCase().includes(q))); n += ls.length; if (!ls.length) return ''
+        return `${name ? '' : `<h3>${esc(c.name)}</h3>`}<div class="grid">${ls.map(l => { const [h, t] = href(l.url); return `<a class="card" href="${h}" ${t}><b>${esc(l.title)}</b><br><span class="muted small">${esc(l.description || (h === '#' ? 'Page moving to the new site' : ''))}</span></a>` }).join('')}</div>` }).join('') || empty('Nothing matches that search.')
+      document.getElementById('wn').textContent = q ? `${n} result${n === 1 ? '' : 's'}` : '' }
+    app.innerHTML = `<h1>${name ? esc(decodeURIComponent(name)) : 'Wall of Value'}</h1><div class="bar"><input id="q" type="search" placeholder="Search ${name ? 'this section' : 'every resource'}" autocomplete="off"></div><p class="muted small" id="wn"></p><div id="wl"></div>`
+    document.getElementById('q').oninput = draw; draw()
   },
+
 }
 
 async function postBoard(table, title, dateCol, fields, hasDate) {
