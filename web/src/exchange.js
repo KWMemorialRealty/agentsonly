@@ -24,6 +24,8 @@ export async function renderExchange(c, tab = 'board') {
     sb.from('oh_listing_approvers').select('listing_id,contact_id'),
   ])
   const myReq = me ? (await sb.from('oh_requests').select('id,slot_id,status').eq('contact_id', me.id)).data || [] : []
+  const certs = me ? ((await sb.from('contacts').select('certifications').eq('id', me.id).maybeSingle()).data?.certifications || []) : []
+  const cert = !!c.isAdmin || certs.some(x => x === 'Open House Certified' || x === 'Showing Agent Certified')
   const byL = {}; (slots || []).forEach(s => (byL[s.listing_id] ||= []).push(s))
   const live = (listings || []).filter(l => (byL[l.id] || []).some(s => new Date(s.ends_at) > now))
   const canManage = l => me && (l.contact_id === me.id || (appr || []).some(a => a.listing_id === l.id && a.contact_id === me.id) || c.isAdmin)
@@ -52,6 +54,7 @@ export async function renderExchange(c, tab = 'board') {
     if (ended) right = '<span class="muted">Ended</span>'
     else if (s.status === 'confirmed') right = `<span class="muted small">Hosted by <b>${esc(s.host_name || '')}</b></span>`
     else if (mine) right = `<span class="pill soft">Your request is pending</span> <button class="ghost" data-wd="${mine.id}">Withdraw</button>`
+    else if (me && !cert) right = `<span class="muted small">Certification required</span>`
     else if (me && l.contact_id !== me.id) right = `<button data-claim="${s.id}">${s.request_count ? 'Request too' : 'Claim this slot'}</button>`
     const status = ended ? 'Past open house' : s.status === 'confirmed' ? 'Host confirmed' : `Needs a host · ${s.request_count} request${s.request_count === 1 ? '' : 's'}`
     return `<div class="tl" style="align-items:center;background:#f5f3ef;border-radius:14px;padding:10px 14px;margin:8px 0;border:0"><span class="ev" style="display:block;width:48px;flex:none;border-radius:10px;text-align:center;padding:4px 0;border:0;box-shadow:none;line-height:1.1"><small style="color:var(--red);font-weight:700">${d(dt, { weekday: 'short' }).toUpperCase()}</small><br><b style="font-size:20px;margin:0">${d(dt, { day: 'numeric' })}</b><br><small class="muted">${d(dt, { month: 'short' }).toUpperCase()}</small></span><div style="flex:1"><b>${fTime(s.starts_at)} – ${fTime(s.ends_at)} CT</b><br><span class="small" style="color:${s.status === 'confirmed' || ended ? 'var(--mut)' : 'var(--red)'};font-weight:600">${status}</span></div><div>${right}</div></div>`
@@ -173,8 +176,9 @@ export async function renderExchange(c, tab = 'board') {
 
   app.innerHTML = `<div class="lbl2" style="margin:0">BETTER TOGETHER · KELLER WILLIAMS MEMORIAL</div><h1>Open doors.<br><span style="color:var(--mut)">Make connections.</span></h1><p class="sub">Your next open house starts here. Find a host for your listing, or raise your hand to host for a fellow agent.</p>
     ${!me ? lockedNote('You can browse the board; posting and requesting open after sign-in.') : ''}
+    ${me && !cert ? '<div class="card" style="border-left:4px solid #b40101"><b>Certification needed to post or host.</b><p class="muted" style="margin:4px 0 0">You can browse the board, but posting an open house or requesting to host requires the Open House Certified or Showing Agent Certified badge. Ask the front desk to get certified.</p></div>' : ''}
     <div class="chips" style="margin-top:20px"><a class="chip ${tab === 'board' ? 'on' : ''}" href="#/openhouses">Properties needing a host · ${live.filter(needsHost).length}</a><a class="chip ${tab === 'people' ? 'on' : ''}" href="#/openhouses/people">Agents looking to host · ${(avail || []).length}</a>
-      ${me ? `<span style="margin-left:auto">${tab === 'board' ? '<button id="post">+ Post an open house</button>' : `<button id="pav">${(avail || []).some(a => a.contact_id === me.id) ? 'Manage my availability' : '+ Post your availability'}</button>`}</span>` : ''}</div>
+      ${me && cert ? `<span style="margin-left:auto">${tab === 'board' ? '<button id="post">+ Post an open house</button>' : `<button id="pav">${(avail || []).some(a => a.contact_id === me.id) ? 'Manage my availability' : '+ Post your availability'}</button>`}</span>` : ''}</div>
     <div id="pane"></div><p class="small muted" style="border-top:1px solid var(--line);padding-top:12px"><b style="color:var(--ink)">A request is the first step.</b> The listing agent approves every host. Need to change an arrangement? Call the listing agent directly. All times are Central.</p><dialog id="dlg"></dialog>`
   document.getElementById('post')?.addEventListener('click', postListing); document.getElementById('pav')?.addEventListener('click', postAvail)
   draw()

@@ -58,10 +58,14 @@ function resize(file, max = 640) {
   })
 }
 
+import { privateHtml, savePrivate, history } from './crm.js'
+
 export async function renderMe(c) {
   const { sb, app, esc, me, refresh } = c
   if (!me) { app.innerHTML = '<div class="empty"><h2 style="display:block">Sign in to edit your profile</h2><a class="btn" href="#/login">Sign in</a></div>'; return }
   const { data: a } = await sb.from('contacts').select(COLS).eq('id', me.id).maybeSingle()
+  const { data: pv } = await sb.from('contact_private').select('*').eq('contact_id', me.id).maybeSingle()
+  const hist = await history(sb, me.id, esc)
   const f = (k, l, ph = '') => `<div><label>${l}</label><input name="${k}" value="${esc(a[k] || '')}" placeholder="${esc(ph)}"></div>`
   const ar = (k, l, ph) => `<div><label>${l} <span class="muted small">(separate with commas)</span></label><input name="${k}" value="${esc(list(a[k]).join(', '))}" placeholder="${esc(ph || '')}"></div>`
   app.innerHTML = `<div class="ph"><div><h1>My Profile</h1><p class="sub">This is your card in the Agent Directory. Keep it current.</p></div><a class="btn ghost" href="#/agents">View directory</a></div>
@@ -74,7 +78,9 @@ export async function renderMe(c) {
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px">${f('region', 'Region')}${f('city', 'City')}${f('zip', 'Zip code')}</div>
       ${SOC.map(([k, l]) => f(k, l + ' link', 'https://…')).join('')}
       <label><input type="checkbox" name="show" style="width:auto" ${a.show_in_directory === false ? '' : 'checked'}> Show my card in the Agent Directory</label>
-      <p><button>Save profile</button></p><p id="msg"></p></form>`
+      ${privateHtml(pv, esc)}
+      <p><button>Save profile</button></p><p id="msg"></p></form>
+    <div class="card" style="max-width:760px"><h3 style="margin-top:0">My classes, events and courses</h3>${hist.html}</div>`
   const msg = (t, bad) => { const m = document.getElementById('msg'); m.textContent = t; m.className = bad ? 'err' : 'ok' }
   document.getElementById('file').onchange = async e => {
     const file = e.target.files[0]; if (!file) return
@@ -90,7 +96,8 @@ export async function renderMe(c) {
     ev.preventDefault(); const v = Object.fromEntries(new FormData(ev.target)); const url = s => { s = (s || '').trim(); return !s ? null : /^https?:\/\//i.test(s) ? s : 'https://' + s }
     const row = { phone: v.phone || null, bio: v.bio || null, website: url(v.website), languages: splitCsv(v.languages), specialties: splitCsv(v.specialties), region: v.region || null, city: v.city || null, zip: v.zip || null, show_in_directory: !!v.show }
     SOC.forEach(([k]) => { row[k] = url(v[k]) })
-    const { error } = await sb.from('contacts').update(row).eq('id', me.id); error ? msg(error.message, 1) : msg('Saved. Your card is up to date.')
+    const { error } = await sb.from('contacts').update(row).eq('id', me.id); if (error) return msg(error.message, 1)
+    const r2 = await savePrivate(sb, me.id, ev.target); r2.error ? msg(r2.error.message, 1) : msg('Saved. Your card is up to date.')
   }
 }
 

@@ -1,0 +1,66 @@
+// Agent record (CRM): private info, activity history, admin notes. Shared by My Profile and the admin Agent record.
+const PF = [['street', 'Street address'], ['street2', 'Apt / suite'], ['city', 'City'], ['state', 'State'], ['zip', 'Zip'], ['birthday', 'Birthday', 'date'], ['start_date', 'Start date at KW Memorial', 'date'], ['license_expires', 'License expires', 'date'], ['shirt_size', 'Shirt size'],
+  ['emergency_name', 'Emergency contact name'], ['emergency_phone', 'Emergency contact phone'], ['emergency_relation', 'Relationship'], ['emergency2_name', 'Second emergency contact'], ['emergency2_phone', 'Second contact phone'], ['emergency2_relation', 'Relationship']]
+
+export const privateHtml = (p, esc) => `<h3 style="margin-bottom:0">Private information</h3><p class="muted small" style="margin-top:2px">Only you and the office admins can see this. Other agents cannot.</p>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px">${PF.map(([k, l, t]) => `<div><label>${l}</label><input name="p_${k}" type="${t || 'text'}" value="${esc((p || {})[k] || '')}"></div>`).join('')}</div>`
+
+export async function savePrivate(sb, id, form) {
+  const v = Object.fromEntries(new FormData(form)); const row = { contact_id: id, updated_at: new Date().toISOString() }
+  PF.forEach(([k]) => { row[k] = (v['p_' + k] || '').trim() || null })
+  return sb.from('contact_private').upsert(row)
+}
+
+const when = x => x ? new Date(x).toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', year: 'numeric' }) : ''
+
+// Everything an agent has attended or completed: office-logged classes, event RSVPs, course progress.
+export async function history(sb, id, esc) {
+  const [{ data: att }, { data: rs }, { data: pr }, { data: cs }, { data: sec }, { data: st }] = await Promise.all([
+    sb.from('attendance').select('id,kind,title,occurred_on,hours,notes').eq('contact_id', id).order('occurred_on', { ascending: false }),
+    sb.from('event_rsvps').select('id,status,checked_in_at,events(title,starts_at)').eq('contact_id', id),
+    sb.from('course_progress').select('step_id,completed_at').eq('contact_id', id),
+    sb.from('courses').select('id,title'), sb.from('course_sections').select('id,course_id'), sb.from('course_steps').select('id,section_id')])
+  const secCourse = Object.fromEntries((sec || []).map(s => [s.id, s.course_id])), stepCourse = Object.fromEntries((st || []).map(s => [s.id, secCourse[s.section_id]]))
+  const total = {}, done = {}; (st || []).forEach(s => { const c = stepCourse[s.id]; total[c] = (total[c] || 0) + 1 })
+  ;(pr || []).forEach(p => { const c = stepCourse[p.step_id]; if (c) done[c] = (done[c] || 0) + 1 })
+  const courses = (cs || []).filter(c => done[c.id]).map(c => `<div class="tl"><time>Course</time><div><b>${esc(c.title)}</b><br><span class="muted small">${done[c.id]} of ${total[c.id]} steps done${done[c.id] >= total[c.id] ? ' · complete' : ''}</span></div></div>`)
+  const events = (rs || []).filter(r => r.events && r.status !== 'canceled').sort((a, b) => new Date(b.events.starts_at) - new Date(a.events.starts_at)).map(r => `<div class="tl"><time>${when(r.events.starts_at)}</time><div><b>${esc(r.events.title)}</b><br><span class="muted small">Event · ${r.checked_in_at ? 'attended' : esc(r.status)}</span></div></div>`)
+  const logged = (att || []).map(a => `<div class="tl"><time>${when(a.occurred_on)}</time><div><b>${esc(a.title)}</b> <span class="tag">${esc(a.kind)}</span>${a.hours ? ` <span class="muted small">${a.hours} hr</span>` : ''}${a.notes ? `<br><span class="muted small">${esc(a.notes)}</span>` : ''}<span data-attdel="${a.id}"></span></div></div>`)
+  return { att: att || [], html: [...logged, ...events, ...courses].join('') || '<p class="muted">Nothing recorded yet.</p>' }
+}
+
+// Admin: the full record for one agent
+export async function renderAgentRecord(ctx, id, back) {
+  const { sb, app, esc } = ctx
+  const [{ data: a }, { data: p }, { data: notes }, { data: opts }] = await Promise.all([
+    sb.from('contacts').select('*').eq('id', id).maybeSingle(), sb.from('contact_private').select('*').eq('contact_id', id).maybeSingle(),
+    sb.from('contact_notes').select('id,body,created_at').eq('contact_id', id).order('created_at', { ascending: false }), sb.from('credential_options').select('kind,name').order('name')])
+  if (!a) { app.innerHTML = back + '<p>Agent not found.</p>'; return }
+  const h = await history(sb, id, esc)
+  const cer = (opts || []).filter(o => o.kind === 'certification'), des = (opts || []).filter(o => o.kind === 'designation')
+  const f = (k, l, t = 'text') => `<div><label>${l}</label><input name="${k}" type="${t}" value="${esc(Array.isArray(a[k]) ? a[k].join(', ') : a[k] || '')}"></div>`
+  const chk = (n, list, have) => `<div class="chips">${list.map(o => `<label class="chip" style="margin:0"><input type="checkbox" name="${n}" value="${esc(o.name)}" style="width:auto;padding:0" ${(have || []).includes(o.name) ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</div>`
+  app.innerHTML = back + `<h1>${esc(a.first_name)} ${esc(a.last_name)}</h1><p class="muted">${esc(a.label.replace('_', ' '))}${a.claimed_at ? '' : ' · has not signed in yet'}</p>
+    <form class="card" id="rf" style="max-width:860px"><h3 style="margin-top:0">Profile</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px">${f('first_name', 'First name')}${f('last_name', 'Last name')}${f('email', 'Email', 'email')}${f('phone', 'Phone')}${f('license_number', 'License number')}${f('job_title', 'Title')}${f('region', 'Region')}${f('city', 'City')}${f('zip', 'Zip')}${f('website', 'Website')}${f('languages', 'Languages (commas)')}${f('specialties', 'Specialties (commas)')}${f('linkedin', 'LinkedIn')}${f('facebook', 'Facebook')}${f('instagram', 'Instagram')}${f('tiktok', 'TikTok')}${f('youtube', 'YouTube')}</div>
+      <label>About</label><textarea name="bio" rows="4">${esc(a.bio || '')}</textarea>
+      <label>Certifications</label>${chk('cer', cer, a.certifications)}<label>Designations</label>${chk('des', des, a.designations)}
+      <label><input type="checkbox" name="show" style="width:auto" ${a.show_in_directory === false ? '' : 'checked'}> Shows in the Agent Directory</label>
+      ${privateHtml(p, esc)}<p><button>Save record</button></p><p id="msg"></p></form>
+    <div class="card" style="max-width:860px"><h3 style="margin-top:0">Classes, events and courses</h3>${h.html}
+      <form id="af" style="margin-top:12px"><h4 style="margin:0">Log a class or meeting</h4><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px"><div><label>What</label><input name="title" required></div><div><label>Type</label><select name="kind"><option value="class">Class</option><option value="event">Event</option><option value="course">Course</option><option value="meeting">Meeting</option><option value="other">Other</option></select></div><div><label>Date</label><input type="date" name="d" required></div><div><label>Hours</label><input name="hours" type="number" step="0.25" min="0"></div></div><label>Notes</label><input name="notes"><p><button>Add to record</button> <span id="amsg"></span></p></form>
+      ${h.att.length ? `<p class="muted small">Remove a logged entry:</p>${h.att.map(x => `<button class="ghost" data-ad="${x.id}">✕ ${esc(x.title)}</button>`).join(' ')}` : ''}</div>
+    <div class="card" style="max-width:860px"><h3 style="margin-top:0">Office notes <span class="muted small">(admins only)</span></h3><form id="nf"><textarea name="body" rows="2" required></textarea><p><button>Add note</button></p></form>${(notes || []).map(n => `<div class="tl"><time>${when(n.created_at)}</time><div>${esc(n.body)} <button class="ghost" data-nd="${n.id}">✕</button></div></div>`).join('')}</div>`
+  const msg = (t, bad) => { const m = document.getElementById('msg'); m.textContent = t; m.className = bad ? 'err' : 'ok' }
+  const again = () => renderAgentRecord(ctx, id, back)
+  document.getElementById('rf').onsubmit = async ev => {
+    ev.preventDefault(); const fd = new FormData(ev.target), v = Object.fromEntries(fd), csv = s => (s || '').split(',').map(x => x.trim()).filter(Boolean), n = s => (s || '').trim() || null
+    const row = { first_name: n(v.first_name), last_name: n(v.last_name), email: (v.email || '').toLowerCase().trim(), phone: n(v.phone), license_number: n(v.license_number), job_title: n(v.job_title), region: n(v.region), city: n(v.city), zip: n(v.zip), website: n(v.website), languages: csv(v.languages), specialties: csv(v.specialties), bio: n(v.bio), linkedin: n(v.linkedin), facebook: n(v.facebook), instagram: n(v.instagram), tiktok: n(v.tiktok), youtube: n(v.youtube), certifications: fd.getAll('cer'), designations: fd.getAll('des'), show_in_directory: !!v.show }
+    const r1 = await sb.from('contacts').update(row).eq('id', id); if (r1.error) return msg(r1.error.message, 1)
+    const r2 = await savePrivate(sb, id, ev.target); r2.error ? msg(r2.error.message, 1) : msg('Saved.')
+  }
+  document.getElementById('af').onsubmit = async ev => { ev.preventDefault(); const v = Object.fromEntries(new FormData(ev.target)); const { error } = await sb.from('attendance').insert({ contact_id: id, kind: v.kind, title: v.title, occurred_on: v.d, hours: v.hours || null, notes: v.notes || null, created_by: ctx.me?.id }); error ? (document.getElementById('amsg').textContent = error.message) : again() }
+  document.querySelectorAll('[data-ad]').forEach(b => b.onclick = async () => { await sb.from('attendance').delete().eq('id', b.dataset.ad); again() })
+  document.getElementById('nf').onsubmit = async ev => { ev.preventDefault(); await sb.from('contact_notes').insert({ contact_id: id, body: new FormData(ev.target).get('body'), created_by: ctx.me?.id }); again() }
+  document.querySelectorAll('[data-nd]').forEach(b => b.onclick = async () => { await sb.from('contact_notes').delete().eq('id', b.dataset.nd); again() })
+}
