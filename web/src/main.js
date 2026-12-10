@@ -68,7 +68,8 @@ const TILES = [
   ['Tech Help', '#/wall/Tech help', 'tech'], ['Office', '#/page/office', 'office'], ['Resources', '#/wall', 'resources'], ['Community', '#/wall/Community and social', 'group'],
 ]
 
-const ctx = () => ({ sb, app, esc, safeUrl, d, fDay, fTime, fFull, dayKey, ic, me, PREVIEW, need, lockedNote, empty, refresh, route })
+const c0 = { isAdmin: false }
+const ctx = () => ({ get isAdmin() { return c0.isAdmin }, sb, app, esc, safeUrl, d, fDay, fTime, fFull, dayKey, ic, me, PREVIEW, need, lockedNote, empty, refresh, route })
 
 async function refresh() {
   const { data } = await sb.auth.getSession()
@@ -336,8 +337,8 @@ const routes = {
 
   async admin(tab) { const { renderAdmin } = await import('./admin.js'); return renderAdmin({ sb, app, esc, me, fFull }, tab || 'events') },
 
-  async openhouses() { return postBoard('open_house_posts', 'Open House Exchange', 'open_date', [['address', 'Address'], ['time', 'Time (e.g. 1–3 PM)'], ['price', 'Price'], ['link', 'Listing link']], true) },
-  async offmarket() { return postBoard('off_market_posts', 'Exclusives (off-market listings)', null, [['summary', 'Details (area, type, beds/baths)'], ['price', 'Price range'], ['contact', 'How to reach you']], false) },
+  async openhouses(tab) { if (me) c0.isAdmin = (await sb.rpc('is_admin')).data; const m = await import('./exchange.js'); return m.renderExchange(ctx(), tab === 'people' ? 'people' : 'board') },
+  async offmarket(tab) { const m = await import('./offmarket.js'); return m.renderOffMarket(ctx(), tab === 'mine' ? 'mine' : 'posts') },
 
   async partners() {
     if (!need()) return
