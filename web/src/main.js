@@ -51,6 +51,7 @@ async function refresh() {
     ? [['Calendar', '#/calendar'], ['Reserve', '#/reserve'], ['Agents', '#/agents'], ['Exclusives', '#/partners'], ['Videos', '#/videos']].map(([t, h]) => `<a href="${h}">${t}</a>`).join('') + (me ? '<button class="link" id="out">Sign out</button>' : '<a href="#/login">Sign in</a>')
     : '<a href="#/calendar">Calendar</a><a href="#/login">Sign in</a>'
   nav.innerHTML = links
+  if (me) sb.rpc('is_admin').then(({ data: ok }) => { if (ok) nav.insertAdjacentHTML('afterbegin', '<a href="#/admin">Admin</a>') })
   const tab = (h, l, i) => `<a href="${h}" data-t="${h}">${ic(i)}${l}</a>`
   document.getElementById('tabbar').innerHTML = tab('#/', 'Home', 'oh') + tab('#/calendar', 'Calendar', 'calendar') + tab('#/reserve', 'Reserve', 'reserve') + tab('#/videos', 'Videos', 'play') + (me ? tab('#/agents', 'Agents', 'agents') : tab('#/login', 'Sign in', 'agents'))
   document.getElementById('out')?.addEventListener('click', async () => { await sb.auth.signOut(); location.hash = '#/' })
@@ -226,6 +227,8 @@ const routes = {
       if (error) { m.className = 'err'; m.textContent = /overlap|exclusion/i.test(error.message) ? 'That room is already booked for part of that time.' : error.message } else routes.reserve()
     })
   },
+
+  async admin(tab) { const { renderAdmin } = await import('./admin.js'); return renderAdmin({ sb, app, esc, me, fFull }, tab || 'events') },
 
   async openhouses() { return postBoard('open_house_posts', 'Open Houses', 'open_date', [['address', 'Address'], ['time', 'Time (e.g. 1–3 PM)'], ['price', 'Price'], ['link', 'Listing link']], true) },
   async offmarket() { return postBoard('off_market_posts', 'Off-Market', null, [['summary', 'Details (area, type, beds/baths)'], ['price', 'Price range'], ['contact', 'How to reach you']], false) },
