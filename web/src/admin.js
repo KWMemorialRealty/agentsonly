@@ -6,7 +6,7 @@ export async function renderAdmin(ctx, tab = 'events') {
   const { sb, app, esc, me, fFull } = ctx
   const [{ data: isAdm }, { data: isSuper }, { data: isFull }] = await Promise.all([sb.rpc('is_admin'), sb.rpc('is_super_user'), sb.rpc('is_full_admin')])
   if (!me || !isAdm) { app.innerHTML = '<h1>Admin</h1><div class="card">This area is for office admins.</div>'; return }
-  const tabs = [['announcements', 'Announcements'], ['attendance', 'Attendance'], ['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Agents'], ['creds', 'Credentials'], ['courses', 'Courses'], ['depts', 'Departments'], ['pages', 'Pages'], ['documents', 'Documents'], ...(isSuper ? [['roles', 'Admins']] : [])]
+  const tabs = [['announcements', 'Announcements'], ['attendance', 'Attendance'], ['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Agents'], ...((isSuper || isFull) ? [['dupes', 'Duplicates']] : []), ['creds', 'Credentials'], ['courses', 'Courses'], ['depts', 'Departments'], ['pages', 'Pages'], ['documents', 'Documents'], ...(isSuper ? [['roles', 'Admins']] : [])]
   const head = `<h1>Admin</h1><div class="chips">${tabs.map(([k, l]) => `<a class="chip ${k === tab ? 'on' : ''}" href="#/admin/${k}">${l}</a>`).join('')}</div>`
   if (tab === 'documents') { const m = await import('./documents.js'); return m.renderDocuments({ ...ctx, need: ctx.need || (() => true) }, head + '<p class="muted">Upload, edit and remove the files agents see under Office, Documents. <a href="#/documents"><u>View as agents see it</u></a></p>') }
   if (tab === 'agent') { const m = await import('./crm.js'); return m.renderAgentRecord(ctx, recId, `<p><a href="#/admin/agents">← All agents</a></p>`) }
@@ -238,6 +238,28 @@ export async function renderAdmin(ctx, tab = 'events') {
     document.querySelectorAll('[data-tog]').forEach(b => b.onclick = async () => { await sb.from('rooms').update({ active: b.dataset.on !== 'true' }).eq('id', b.dataset.tog); renderAdmin(ctx, 'rooms') })
   }
 
+  if (tab === 'dupes') {
+    const { data } = await sb.from('contacts').select('id,first_name,last_name,email,phone,label,photo_url,bio,auth_user_id,created_at,source').limit(3000)
+    const { data: extra } = await sb.from('contact_emails').select('email,contact_id')
+    const norm = c => `${(c.first_name || '').trim().toLowerCase()} ${(c.last_name || '').trim().toLowerCase()}`.replace(/\s+/g, ' ')
+    const gm = new Map(); for (const c of data || []) { if (!c.first_name && !c.last_name) continue; const k = norm(c); (gm.get(k) || gm.set(k, []).get(k)).push(c) }
+    const skip = (() => { try { return JSON.parse(localStorage.getItem('dupSkip') || '[]') } catch { return [] } })()
+    const groups = [...gm.entries()].filter(([k, v]) => v.length > 1 && !skip.includes(k))
+    const fill = c => [c.photo_url ? 'photo' : '', c.bio ? 'bio' : '', c.phone ? 'phone' : ''].filter(Boolean).join(', ') || 'no extras'
+    const card = (k, v) => `<div class="card" data-g="${esc(k)}"><b>${esc(v[0].first_name)} ${esc(v[0].last_name)}</b> <span class="muted small">${v.length} profiles</span>${v.map((c, i) => `<label style="display:block;margin:10px 0 0;padding:10px;border:1px solid var(--line);border-radius:12px"><input type="radio" name="keep_${esc(k)}" value="${c.id}" ${i === 0 ? 'checked' : ''} style="width:auto"> <b>Keep this one</b><br><span class="small">${esc(c.email)}</span><br><span class="muted small">${esc(c.label)} · ${esc(fill(c))}${c.phone ? ' · ' + esc(c.phone) : ''}${c.auth_user_id ? ' · has signed in' : ''}${(extra || []).filter(x => x.contact_id === c.id).length ? ' · also: ' + esc((extra || []).filter(x => x.contact_id === c.id).map(x => x.email).join(', ')) : ''}</span></label>`).join('')}
+      <p style="margin:12px 0 0"><button type="button" data-merge="${esc(k)}">Merge into the one I picked</button> <button type="button" class="ghost" data-skip="${esc(k)}">Not the same person</button></p><p class="small" data-m="${esc(k)}"></p></div>`
+    app.innerHTML = head + `<p class="muted">People who appear more than once under the same name. Pick the profile to keep and merge the rest into it. Everything they did (RSVPs, bookings, open houses, course progress) moves to the kept profile, blank details are filled in from the others, and every email on file can be used to sign in. This cannot be undone.</p><p><b>${groups.length}</b> possible duplicate${groups.length === 1 ? '' : 's'} found.</p>${groups.map(([k, v]) => card(k, v)).join('') || '<div class="card muted">No duplicates found.</div>'}`
+    document.querySelectorAll('[data-skip]').forEach(b => b.onclick = () => { skip.push(b.dataset.skip); try { localStorage.setItem('dupSkip', JSON.stringify(skip)) } catch { /* private mode */ } b.closest('.card').remove() })
+    document.querySelectorAll('[data-merge]').forEach(b => b.onclick = async () => {
+      const k = b.dataset.merge, box = b.closest('.card'), m = box.querySelector('[data-m]'); const keep = box.querySelector('input[type=radio]:checked').value
+      const others = [...box.querySelectorAll('input[type=radio]')].map(r => r.value).filter(v => v !== keep)
+      if (!confirm(`Merge ${others.length} duplicate profile${others.length === 1 ? '' : 's'} into the one you picked? This cannot be undone.`)) return
+      b.disabled = true; m.textContent = 'Merging…'; m.className = 'small'
+      for (const o of others) { const { error } = await sb.rpc('merge_contacts', { p_keep: keep, p_drop: o }); if (error) { m.className = 'small err'; m.textContent = error.message; b.disabled = false; return } }
+      m.className = 'small ok'; m.textContent = 'Merged.'; setTimeout(() => box.remove(), 900)
+    })
+    return
+  }
   if (tab === 'agents') {
     const { data: opts } = await sb.from('credential_options').select('kind,name').order('name')
     const des = (opts || []).filter(o => o.kind === 'designation'), cer = (opts || []).filter(o => o.kind === 'certification')

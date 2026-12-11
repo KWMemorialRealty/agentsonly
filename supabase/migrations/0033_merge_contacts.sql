@@ -1,0 +1,1 @@
+-- Applied via Supabase MCP: contact_emails table, claim_contact() matches extra emails, merge_contacts(keep, drop) for full admins.
