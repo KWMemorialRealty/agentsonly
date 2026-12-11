@@ -279,3 +279,4 @@ h2.sh{justify-content:flex-start;text-align:left}h2.sh .linkbtn{margin-left:4px;
 .azs button{background:none;border:0;padding:1px 6px;font-size:10px;font-weight:700;color:var(--red);line-height:1.25;min-width:0;border-radius:0;font-family:inherit}.azs button:hover{background:none;color:var(--red)}
 @media(min-width:701px){.azs{display:none}}
 @media(max-width:700px){.people{margin-right:14px}}
+.pbio{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}.ptags .tag{font-size:12px}
