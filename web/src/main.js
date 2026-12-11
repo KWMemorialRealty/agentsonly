@@ -60,8 +60,8 @@ const MENU = [
   ['Office Information', null, [
     ['Office Information', '#/page/office'], ['Brokerage Information', '#/page/brokerage'], ['Leadership', '#/page/leadership'], ['Agent Leadership Council', '#/page/alc'],
     ['Culture', '#/page/culture'], ['KW MAC', '#/page/kwmac'], ['MVVBP', '#/page/mvvbp'], ['KW Logos', KWLOGOS]]],
-  ['Help & resources', null, [
-    ['All help & resources', '#/help', 'Everything, by what you need to do'], ['Open House Exchange', '#/openhouses'], ['Exclusives', '#/offmarket', 'Off-market listings'], ['Courses', '#/courses'], ['Training Videos', '#/videos'],
+  ['Resources', null, [
+    ['All resources', '#/help', 'Everything, by what you need to do'], ['Open House Exchange', '#/openhouses'], ['Exclusives', '#/offmarket', 'Off-market listings'], ['Courses', '#/courses'], ['Training Videos', '#/videos'],
     ['Listing Tools', '#/page/listing-tools'], ['Exclusive Resources', '#/page/exclusive-resources'], ['Resource Page', '#/wall'], ['Safety', '#/page/safety'], ['Contract Hotline', 'tel:+12814080214', '281-408-0214'], ['Canva', 'https://canva.kw.com'], ['Road Map', '#/page/roadmap']]],
   ['Command', 'https://agent.kw.com', null],
 ]
@@ -71,10 +71,10 @@ const lk = (t, h, sub) => `<a href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="
 
 const TILES = [
   ['Calendar', '#/calendar', 'calendar'], ['Reserve', '#/reserve', 'reserve'], ['Directory', '#/agents', 'agents'], ['Documents', '#/documents', 'doc'],
-  ['Departments', '#/dept', 'office'], ['Office Information', '#/page/office', 'resources'], ['Open Houses', '#/openhouses', 'oh'], ['Exclusives', '#/offmarket', 'exclusives'], ['Courses', '#/courses', 'school'], ['Help & resources', '#/help', 'help'],
+  ['Departments', '#/dept', 'office'], ['Office Information', '#/page/office', 'resources'], ['Open Houses', '#/openhouses', 'oh'], ['Exclusives', '#/offmarket', 'exclusives'], ['Courses', '#/courses', 'school'], ['Resources', '#/help', 'help'],
   ['Events', '#/events', 'events'], ['Command', 'https://agent.kw.com', 'command'], ['Preferred Partners', '#/partners', 'handshake'], ['Training Videos', '#/videos', 'play'],
   ['Get Paid', '#/dept/accounting', 'pay'], ['Compliance', '#/dept/compliance', 'shield'], ['Tech Help', '#/dept/technology', 'tech'],
-  ['Resources', '#/wall', 'resources'], ['Community', '#/wall/Community and social', 'group'],
+  ['Community', '#/wall/Community and social', 'group'],
 ]
 
 const c0 = { isAdmin: false }
@@ -128,12 +128,12 @@ async function upcoming(limit = 40) {
   return { ev: ev || [], cal: tidy }
 }
 
-const DEFAULT_TILES = ['Calendar', 'Reserve', 'Directory', 'Documents', 'Departments', 'Office Information', 'Open Houses', 'Exclusives', 'Courses', 'Help & resources']
-const tilesGet = () => { try { const v = JSON.parse(localStorage.getItem('tiles') || 'null'); return Array.isArray(v) ? v.map(x => x === 'Agents' ? 'Directory' : x === 'Office' ? 'Office Information' : x) : DEFAULT_TILES } catch { return DEFAULT_TILES } }
+const DEFAULT_TILES = ['Calendar', 'Reserve', 'Directory', 'Documents', 'Departments', 'Office Information', 'Open Houses', 'Exclusives', 'Courses', 'Resources']
+const tilesGet = () => { try { const v = JSON.parse(localStorage.getItem('tiles') || 'null'); return Array.isArray(v) ? v.map(x => x === 'Agents' ? 'Directory' : x === 'Office' ? 'Office Information' : x === 'Help & resources' ? 'Resources' : x) : DEFAULT_TILES } catch { return DEFAULT_TILES } }
 const tilesSet = a => { try { localStorage.setItem('tiles', JSON.stringify(a)) } catch { /* private mode */ } }
 let tileEdit = false
 const welcomed = () => { try { return localStorage.getItem('welcomed') === '1' } catch { return true } }
-const pinsGet = () => { try { return JSON.parse(localStorage.getItem('pins') || '[]') } catch { return [] } }
+const pinsGet = () => { try { return JSON.parse(localStorage.getItem('pins') || '[]').map(x => x === 'Help & resources' ? 'Resources' : x) } catch { return [] } }
 const pinsSet = a => { try { localStorage.setItem('pins', JSON.stringify(a)) } catch { /* private mode */ } }
 const tileHtml = ([t, h, i], pinned) => `<div class="tilewrap"><a class="tile" href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="_blank" rel="noopener"' : ''}>${ic(i)}<span>${t}</span></a><button class="pin ${pinned ? 'on' : ''}" data-pin="${t}" title="${pinned ? 'Unpin' : 'Pin to top'}" aria-label="Pin ${t}">★</button></div>`
 
@@ -317,7 +317,7 @@ const routes = {
       ['Meet the team', 'agents', [['Agent directory', '#/agents'], ['Leadership', '#/page/leadership'], ['Agent Leadership Council', '#/page/alc'], ['All departments', '#/dept']]],
       ['About the office', 'office', [['Office information', '#/page/office'], ['Brokerage information', '#/page/brokerage'], ['Culture', '#/page/culture'], ['KW MAC', '#/page/kwmac'], ['Resource page', '#/wall']]],
     ]
-    app.innerHTML = `<h1>Help &amp; resources</h1><p class="muted" style="margin:-4px 0 16px">Pick what you need to do. Or <a href="#/" id="hsr"><u>search everything</u></a>.</p><div class="helpgrid">${G.map(([t, i, links]) => `<section class="card help"><h3>${ic(i)}${t}</h3>${links.map(([a, h, s]) => lk(a, h, s)).join('')}</section>`).join('')}</div>`
+    app.innerHTML = `<h1>Resources</h1><p class="muted" style="margin:-4px 0 16px">Pick what you need to do. Or <a href="#/" id="hsr"><u>search everything</u></a>.</p><div class="helpgrid">${G.map(([t, i, links]) => `<section class="card help"><h3>${ic(i)}${t}</h3>${links.map(([a, h, s]) => lk(a, h, s)).join('')}</section>`).join('')}</div>`
     document.getElementById('hsr').onclick = e => { e.preventDefault(); openSearch() }
   },
 

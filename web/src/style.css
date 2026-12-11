@@ -170,7 +170,7 @@ button.ev,button.vcard{color:var(--ink);font-weight:inherit;padding:0;border-rad
 .helpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
 .card.help h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:16px}.card.help h3 svg{width:22px;height:22px;stroke:var(--red);fill:none;stroke-width:1.6;flex:none}
 .card.help a{display:block;padding:9px 4px;text-decoration:none;border-top:1px solid var(--line);color:var(--ink2);font-weight:550}.card.help a:hover{color:var(--ink);background:var(--hl)}.card.help a small{display:block;color:var(--mut);font-weight:400}
-#sbtn .sl{display:none}@media(min-width:861px){#sbtn{width:auto;padding:0 16px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}#sbtn .sl{display:inline}}
+#sbtn .sl{display:none}
 .fakesearch svg{position:static;transform:none}
 @media(max-width:860px){.fakesearch{padding:14px 16px;font-size:15px}.now{padding:18px}.now h2{font-size:21px;line-height:1.2}.now .meta{font-size:14px}.hello h1{font-size:28px}}
 .welcome ol{margin:8px 0 12px;padding-left:20px}.welcome li{margin:4px 0}
@@ -193,7 +193,7 @@ button.ev,button.vcard{color:var(--ink);font-weight:inherit;padding:0;border-rad
 .tiles.small .pin{font-size:15px;top:6px;right:8px}
 .tiles.small .tile.tsel svg{stroke:var(--red)}
 .sk{font:inherit;font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--mut);display:none}
-@media(min-width:861px){#sbtn{width:300px;justify-content:flex-start;color:var(--mut);font-weight:500}#sbtn .sk{display:inline;margin-left:auto}}
+
 @media(max-width:860px){.tiles.small{grid-template-columns:repeat(2,1fr)}.hero.compact{grid-template-columns:1fr}}
 .hero.compact{gap:12px}.hero.compact .now{padding:14px 18px;border-radius:18px}.hero.compact .now h2{font-size:18px;margin:8px 0 2px}.hero.compact .now .meta{font-size:13px}.hero.compact .now .btn{display:none}.hero.compact .now hr,.hero.compact .now .lbl{display:none}
 .hero.compact .today{border-radius:18px;padding:6px 16px}.hero.compact .trow{padding:7px 0}.hero.compact .trow .muted{display:none}.hero.compact .trow b{font-weight:600;font-size:14.5px}
@@ -208,5 +208,15 @@ h2.sh a{margin-left:auto}.glance h3 .sh{gap:9px}.lbl2.sh{font-size:11px}
 .top .in{max-width:1360px;gap:14px}
 .mi>a,.mi>button{white-space:nowrap;letter-spacing:.04em;padding:10px 9px}
 .menu{min-width:0}.tools{flex:none}
-@media(min-width:861px){#sbtn{width:210px;flex:none}#sbtn .sl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
-@media(min-width:861px) and (max-width:1480px){#sbtn{width:42px;padding:0;justify-content:center}#sbtn .sl,#sbtn .sk{display:none}.mi>a,.mi>button{padding:10px 7px;letter-spacing:.02em;font-size:12.5px}.top .in{gap:10px}}
+
+
+
+@media(min-width:901px){
+ .top .in{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"brand search acct" "menu menu menu";column-gap:24px;row-gap:0;max-width:1360px;padding:8px 22px 4px}
+ .brand{grid-area:brand}.menu{grid-area:menu;border-top:1px solid var(--line);margin-top:6px;padding-top:2px;flex:none}
+ .tools{display:contents}.tools>:not(#sbtn){grid-area:acct;justify-self:end;align-self:center}
+ #sbtn{grid-area:search;justify-self:center;align-self:center;width:100%;max-width:640px;height:46px;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:0 16px;border-radius:14px;color:var(--mut);font-weight:500;font-size:15px;background:#fff}
+ #sbtn .sl{display:inline;flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #sbtn .sk{display:inline;margin-left:auto}
+ .mi>a,.mi>button{padding:11px 12px;letter-spacing:.06em}
+}
