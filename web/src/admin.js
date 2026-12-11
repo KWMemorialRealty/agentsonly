@@ -192,7 +192,7 @@ export async function renderAdmin(ctx, tab = 'events') {
   if (tab === 'attendance') {
     const since = new Date(Date.now() - 120 * 864e5).toISOString()
     const [{ data }, { data: evs }, { data: ppl }] = await Promise.all([
-      sb.from('calendar_attendance').select('id,contact_id,google_event_id,title,starts_at,status,confirmed,contacts(first_name,last_name)').gte('starts_at', since).order('starts_at', { ascending: false }).limit(3000),
+      sb.from('calendar_attendance').select('id,contact_id,google_event_id,title,starts_at,status,confirmed,contacts!calendar_attendance_contact_id_fkey(first_name,last_name)').gte('starts_at', since).order('starts_at', { ascending: false }).limit(3000),
       sb.from('calendar_events').select('google_event_id,title,starts_at').not('google_event_id', 'is', null).gte('starts_at', new Date(Date.now() - 60 * 864e5).toISOString()).lte('starts_at', new Date(Date.now() + 1 * 864e5).toISOString()).order('starts_at', { ascending: false }).limit(300),
       sb.from('contacts').select('id,first_name,last_name,email').eq('label', 'active_agent').order('last_name').limit(2000)])
     const g = new Map(); for (const r of data || []) { const e = g.get(r.google_event_id) || { id: r.google_event_id, title: r.title, t: r.starts_at, rows: [] }; e.rows.push(r); g.set(r.google_event_id, e) }
