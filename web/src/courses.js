@@ -11,13 +11,19 @@ const bodyHtml = (b, esc) => {
   const onlyLinks = l => l.trim() && !l.replace(tok, '').trim()
   const raw = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener"><u>$1</u></a>')
   const out = []; let text = [], links = []
+  const inl = t => raw(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+  let list = null
+  const flushList = () => { if (list) out.push(`<${list.t} class="slist">${list.i.map(x => `<li>${x}</li>`).join('')}</${list.t}>`); list = null }
   const flush = () => { if (text.length) out.push(`<p class="sbody">${text.join('<br>')}</p>`); text = [] }
   const flushL = () => { if (links.length) out.push(`<div class="steplinks">${links.join('')}</div>`); links = [] }
   for (const l of b.split('\n')) {
-    if (onlyLinks(l)) { flush(); for (const m of l.matchAll(tok)) links.push(`<a href="${esc(m[2])}"${m[2][0] === '#' ? '' : ' target="_blank" rel="noopener"'}>${esc(m[1])}${m[2][0] === '#' ? '' : ' ↗'}</a>`) }
-    else { flushL(); text.push(l.trim() ? raw(l) : '') }
+    const num = /^\d+\.\s+(.*)/.exec(l), bul = /^[-•]\s+(.*)/.exec(l), tip = /^(Tip|Note|Required):\s*(.*)/.exec(l)
+    if (onlyLinks(l)) { flush(); flushList(); for (const m of l.matchAll(tok)) links.push(`<a href="${esc(m[2])}"${m[2][0] === '#' ? '' : ' target="_blank" rel="noopener"'}>${esc(m[1])}${m[2][0] === '#' ? '' : ' ↗'}</a>`) }
+    else if (num || bul) { flush(); flushL(); const t = num ? 'ol' : 'ul'; if (list && list.t !== t) flushList(); list = list || { t, i: [] }; list.i.push(inl((num || bul)[1])) }
+    else if (tip) { flush(); flushL(); flushList(); out.push(`<div class="scall"><b>${tip[1]}</b> ${inl(tip[2])}</div>`) }
+    else { flushL(); flushList(); if (l.trim()) text.push(inl(l)); else flush() }
   }
-  flush(); flushL()
+  flush(); flushList(); flushL()
   return out.join('')
 }
 export async function renderCourses(c) {
