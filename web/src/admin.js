@@ -113,10 +113,10 @@ export async function renderAdmin(ctx, tab = 'events') {
   }
 
   if (tab === 'bookings') {
-    const [{ data: rooms }, { data: bk }] = await Promise.all([sb.from('rooms').select('id,name').order('name'), sb.from('bookings').select('id,room_id,contact_id,title,during,status,contacts(first_name,last_name,email,phone)').order('created_at', { ascending: false }).limit(1500)])
+    const [{ data: rooms }, { data: bks }] = await Promise.all([sb.from('rooms').select('id,name').order('name'), sb.from('bookings').select('id,room_id,contact_id,title,during,status,contacts(first_name,last_name,email,phone)').order('created_at', { ascending: false }).limit(1500)])
     const rn = Object.fromEntries((rooms || []).map(r => [r.id, r.name]))
     const parse = x => { const m = /[\[(]"?([^,"]+)"?,"?([^,")\]]+)/.exec(x); return m ? [m[1], m[2]] : [] }
-    const rows = (bk || []).map(b => ({ b, r: parse(b.during) })).filter(x => x.r[0]).sort((a, c) => new Date(c.r[0]) - new Date(a.r[0]))
+    const rows = (bks || []).map(b => ({ b, r: parse(b.during) })).filter(x => x.r[0]).sort((a, c) => new Date(c.r[0]) - new Date(a.r[0]))
     const now = new Date()
     const fT = x => new Date(x).toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' })
     const row = ({ b, r: [st, en] }) => `<div class="tl"><time>${fFull(st)}<br>to ${fT(en)}</time><div><b>${esc(rn[b.room_id] || 'Room')}</b> <span class="tag">${esc(b.status)}</span><br>${esc(b.contacts ? b.contacts.first_name + ' ' + b.contacts.last_name : b.title)}<span class="muted small">${b.contacts?.phone ? ' · ' + esc(b.contacts.phone) : ''}${b.contacts?.email ? ' · ' + esc(b.contacts.email) : ''}</span><br><button class="ghost" data-ed="${b.id}">Edit</button> ${b.status === 'confirmed' ? `<button class="ghost" data-cx="${b.id}">Cancel</button> ` : ''}<button class="ghost" data-del="${b.id}">Delete</button></div></div>`
