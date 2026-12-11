@@ -292,7 +292,7 @@ const routes = {
       <div class="dash">
         <div class="dcol dcal">
           <div class="hero compact">${card}${open ? await todayStrip(true) : '<div></div>'}</div>
-          ${feat.length ? `<h2 class="sh">${sic('events', 'cal')}Upcoming events <a href="#/events">See all</a></h2><div class="evcards">${feat.map(evCard).join('')}</div>` : ''}
+          ${feat.length ? `<h2 class="sh">${sic('reserve', 'cal')}Upcoming events <a href="#/events">See all</a></h2><div class="evcards">${feat.map(evCard).join('')}</div>` : ''}
         </div>
         <div class="dcol drest">
           ${open && !tileEdit ? (starred.length ? `<div class="starbar"><div class="lbl2 sh" style="margin-left:0">${sic('star', 'gold')}Your starred</div><div class="tiles small">${starred.map(t => tileHtml(t, true)).join('')}</div></div>` : '<p class="muted small starhint">Tap the ★ on any shortcut below to pin it here.</p>') : ''}
