@@ -456,7 +456,7 @@ const routes = {
       document.getElementById('wl').innerHTML = pick.map(c => { const ls = (links || []).filter(l => l.category_id === c.id && (!q || `${l.title} ${l.description || ''} ${c.name}`.toLowerCase().includes(q))); n += ls.length; if (!ls.length) return ''
         return `${name ? '' : `<h3>${esc(c.name)}</h3>`}<div class="grid">${ls.map(l => { const [h, t] = href(l.url); return `<a class="card" href="${h}" ${t}><b>${esc(l.title)}</b><br><span class="muted small">${esc(l.description || (h === '#' ? 'Page moving to the new site' : ''))}</span></a>` }).join('')}</div>` }).join('') || empty('Nothing matches that search.')
       document.getElementById('wn').textContent = q ? `${n} result${n === 1 ? '' : 's'}` : '' }
-    app.innerHTML = `<h1>${name ? esc(decodeURIComponent(name)) : 'Wall of Value'}</h1><div class="bar"><input id="q" type="search" placeholder="Search ${name ? 'this section' : 'every resource'}" autocomplete="off"></div><p class="muted small" id="wn"></p><div id="wl"></div>`
+    app.innerHTML = `<h1>${name ? esc(decodeURIComponent(name)) : 'Wall of Value'}</h1><div class="bar"><input id="q" type="search" placeholder="Search ${name ? 'this section' : 'every resource'}" autocomplete="off">${c0.isAdmin ? '<a class="btn ghost" href="#/admin/links">Edit this page</a>' : ''}</div><p class="muted small" id="wn"></p><div id="wl"></div>`
     document.getElementById('q').oninput = draw; draw()
   },
 
