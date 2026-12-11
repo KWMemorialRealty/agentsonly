@@ -187,3 +187,11 @@ button.ev,button.vcard{color:var(--ink);font-weight:inherit;padding:0;border-rad
 .hero.compact{margin-bottom:26px}.hero.compact .now{padding:20px 22px}.hero.compact .now h2{font-size:21px;margin:10px 0 4px}.hero.compact .now .meta{font-size:14px}.hero.compact .now .btn{padding:9px 16px;margin:14px 0 2px}
 .seeall{font-size:13.5px;font-weight:600;color:var(--red);text-decoration:none}.seeall:hover{text-decoration:underline}
 .grow .gt{width:84px;line-height:1.25}.grow .gt small{font-weight:400}
+
+.tiles.small{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.tiles.small .tile{padding:10px 12px;gap:9px;font-size:14px;border-radius:12px;box-shadow:none}.tiles.small .tile svg{width:20px;height:20px;stroke:var(--red);fill:none;stroke-width:1.7;flex:none}
+.tiles.small .pin{font-size:15px;top:6px;right:8px}
+.tiles.small .tile.tsel svg{stroke:var(--red)}
+.sk{font:inherit;font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--mut);display:none}
+@media(min-width:861px){#sbtn{width:300px;justify-content:flex-start;color:var(--mut);font-weight:500}#sbtn .sk{display:inline;margin-left:auto}}
+@media(max-width:860px){.tiles.small{grid-template-columns:repeat(2,1fr)}.hero.compact{grid-template-columns:1fr}}
