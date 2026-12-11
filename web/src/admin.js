@@ -350,7 +350,7 @@ export async function renderAdmin(ctx, tab = 'events') {
   }
 
   if (tab === 'roles' && isSuper) {
-    const { data } = await sb.from('admin_roles').select('contact_id,role,granted_at,contacts(first_name,last_name,email)')
+    const { data } = await sb.from('admin_roles').select('contact_id,role,granted_at,contacts!admin_roles_contact_id_fkey(first_name,last_name,email)')
     const names = { super_user: 'Super user', full_admin: 'Full admin', content_admin: 'Content admin' }
     app.innerHTML = head + `<form class="card" id="f"><h3 style="margin-top:0">Give someone admin access</h3><label>Their email (must already be an agent)</label><input type="email" name="email" required><label>Role</label><select name="role"><option value="content_admin">Content admin: events, RSVPs, videos, partners, links</option><option value="full_admin">Full admin: all of that plus accounts and email</option><option value="super_user">Super user (maximum two)</option></select><p><button>Grant</button></p><p id="msg"></p></form>
       <h2>Current admins</h2>${(data || []).map(a => `<div class="tl"><time>${names[a.role]}</time><div><b>${esc(a.contacts?.first_name || '')} ${esc(a.contacts?.last_name || '')}</b> <span class="muted small">${esc(a.contacts?.email || '')}</span><br><button class="ghost" data-rev="${a.contact_id}">Remove admin access</button></div></div>`).join('')}`
