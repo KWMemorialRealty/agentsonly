@@ -152,3 +152,11 @@ dialog{border:0;border-radius:24px;padding:0;max-width:560px;width:calc(100% - 2
 .evdl{position:relative;padding:28px 26px 24px}.evdesc{max-height:46vh;overflow:auto;font-size:15px}.evdesc p{margin:0 0 10px}
 
 button.ev,button.vcard{color:var(--ink);font-weight:inherit;padding:0;border-radius:20px}button.ev .bd b{color:var(--ink)}button.ev .muted{color:var(--mut)}
+
+.gsd{max-width:640px;margin-top:8vh;max-height:78vh;overflow:hidden;border-radius:20px}
+.gsd[open]{display:flex;flex-direction:column}
+.gsh{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.gsh svg{width:22px;height:22px;stroke:var(--mut);fill:none;stroke-width:1.8;flex:none}
+.gsh input{border:0;box-shadow:none;font-size:18px;padding:6px 0;flex:1;outline:none;background:none}
+.gsh button{padding:4px 10px;font-size:12px}
+.gso{overflow:auto;padding:6px 10px 14px}

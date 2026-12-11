@@ -91,7 +91,7 @@ async function refresh() {
   const tab = (h, l, i) => `<a href="${h}">${ic(i)}${l}</a>`
   document.getElementById('tabbar').innerHTML = tab('#/', 'Home', 'home') + tab('#/calendar', 'Calendar', 'calendar') + tab('#/reserve', 'Reserve', 'reserve') + tab('#/agents', 'Agents', 'agents') + (me ? tab('#/me', 'Me', 'user') : tab('#/login', 'Sign in', 'user'))
   document.getElementById('out')?.addEventListener('click', async e => { e.preventDefault(); await sb.auth.signOut(); location.hash = '#/' })
-  document.getElementById('sbtn')?.addEventListener('click', () => { location.hash = '#/'; setTimeout(() => document.getElementById('gs')?.focus(), 250) })
+  document.getElementById('sbtn')?.addEventListener('click', openSearch)
   if (me) sb.rpc('is_admin').then(({ data: ok }) => { if (ok && !document.querySelector('#menu a[href="#/admin"]')) document.getElementById('menu').insertAdjacentHTML('beforeend', '<div class="mi"><a href="#/admin">Admin</a></div>') })
 }
 const drawer = document.getElementById('drawer')
@@ -125,16 +125,26 @@ const tileHtml = ([t, h, i], pinned) => `<div class="tilewrap"><a class="tile" h
 
 async function runSearch(q) {
   const like = `%${q.replace(/[%,]/g, ' ')}%`
-  const [ev, cal, vid, par, wov] = await Promise.all([
+  const [ev, cal, vid, par, wov, docs, pg, dit, crs, ppl] = await Promise.all([
     sb.from('events').select('slug,title,starts_at').ilike('title', like).gte('ends_at', new Date().toISOString()).limit(5),
     sb.from('calendar_events').select('title,starts_at,url').ilike('title', like).gte('ends_at', new Date().toISOString()).order('starts_at').limit(5),
     sb.from('training_videos').select('title,youtube_url,category').ilike('title', like).limit(6),
     sb.from('partners').select('name,category,website').or(`name.ilike.${like},category.ilike.${like},offer.ilike.${like}`).limit(5),
     sb.from('wall_of_value_links').select('title,url,description').or(`title.ilike.${like},description.ilike.${like}`).eq('active', true).limit(6),
+    sb.from('documents').select('id,title,description').or(`title.ilike.${like},description.ilike.${like}`).limit(6),
+    sb.from('site_pages').select('slug,title').ilike('title', like).limit(5),
+    sb.from('department_items').select('title,url,description').or(`title.ilike.${like},description.ilike.${like}`).limit(6),
+    sb.from('courses').select('slug,title').eq('published', true).ilike('title', like).limit(4),
+    sb.from('contacts').select('first_name,last_name,job_title,staff_title').eq('show_in_directory', true).or(`first_name.ilike.${like},last_name.ilike.${like}`).limit(5),
   ])
   const sec = (t, items) => items.length ? `<div class="sr"><div class="lbl2">${t}</div>${items.join('')}</div>` : ''
   const a = (h, t, sub, ext) => `<a href="${esc(h)}" ${ext ? 'target="_blank" rel="noopener"' : ''}><b>${esc(t)}</b><span class="muted small"> ${esc(sub || '')}</span></a>`
   const html = [
+    sec('Agents', (ppl.data || []).map(p => a('#/agents?q=' + encodeURIComponent(p.first_name + ' ' + p.last_name), p.first_name + ' ' + p.last_name, p.staff_title || p.job_title))),
+    sec('Documents', (docs.data || []).map(x => a('#/doc/' + x.id, x.title, x.description))),
+    sec('Pages', (pg.data || []).map(x => a('#/page/' + x.slug, x.title))),
+    sec('Courses', (crs.data || []).map(x => a('#/courses', x.title))),
+    sec('Help and department links', (dit.data || []).map(x => a(/^https?:/i.test(x.url || '') ? x.url : (x.url || '#/'), x.title, x.description, /^https?:/i.test(x.url || '')))),
     sec('Events', (ev.data || []).map(e => a('#/event/' + e.slug, e.title, fDay(e.starts_at)))),
     sec('Calendar', (cal.data || []).map(c => a(c.url && safeUrl(c.url) !== '#' ? c.url : '#/calendar', c.title, fFull(c.starts_at), !!c.url))),
     sec('Training videos', (vid.data || []).map(v => a(safeUrl(v.youtube_url), v.title, v.category, true))),
@@ -143,6 +153,25 @@ async function runSearch(q) {
   ].join('')
   return html || '<p class="muted small" style="padding:10px">No matches. Try a shorter word.</p>'
 }
+
+function openSearch() {
+  if (!(me || PREVIEW)) { location.hash = '#/login'; return }
+  let dlg = document.getElementById('gsd')
+  if (!dlg) {
+    document.body.insertAdjacentHTML('beforeend', `<dialog id="gsd" class="gsd"><div class="gsh">${ic('search')}<input id="gsq" type="search" placeholder="Search events, documents, agents, courses, links…" autocomplete="off" aria-label="Search everything"><button type="button" class="ghost" id="gsx" aria-label="Close">Esc</button></div><div id="gso" class="gso"><p class="muted small" style="padding:14px">Type two letters to start. Try a person, a form, a class, or a tool.</p></div></dialog>`)
+    dlg = document.getElementById('gsd'); let t
+    const q = document.getElementById('gsq'), out = document.getElementById('gso')
+    q.addEventListener('input', () => { clearTimeout(t); const v = q.value.trim(); if (v.length < 2) { out.innerHTML = '<p class="muted small" style="padding:14px">Type two letters to start.</p>'; return } t = setTimeout(async () => { const html = await runSearch(v); if (q.value.trim() === v) out.innerHTML = html }, 200) })
+    document.getElementById('gsx').onclick = () => dlg.close()
+    dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('a')) dlg.close() })
+  }
+  if (!dlg.open) dlg.showModal()
+  document.getElementById('gsq').focus(); document.getElementById('gsq').select()
+}
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch() }
+  else if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !document.activeElement?.isContentEditable) { e.preventDefault(); openSearch() }
+})
 
 function wireHub() {
   const box = document.getElementById('gs'), out = document.getElementById('gsr'); let t

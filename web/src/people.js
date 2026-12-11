@@ -44,6 +44,7 @@ export async function renderAgents(c) {
     dlg.showModal(); document.getElementById('cl').onclick = () => dlg.close()
     dlg.onclick = e => { if (e.target === dlg) dlg.close() }
   }
+  { const pq = new URLSearchParams((location.hash.split('?')[1] || '')).get('q'); if (pq) document.getElementById('q').value = pq }
   document.getElementById('q').oninput = draw; document.getElementById('grp').onchange = draw; F.forEach(([k]) => document.getElementById('f_' + k).onchange = draw)
   document.getElementById('clr').onclick = () => { document.getElementById('q').value = ''; document.getElementById('grp').value = ''; F.forEach(([k]) => { document.getElementById('f_' + k).value = '' }); draw() }
   draw()
