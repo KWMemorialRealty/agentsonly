@@ -7,7 +7,7 @@ export async function renderAdmin(ctx, tab = 'events') {
   const { sb, app, esc, me, fFull } = ctx
   const [{ data: isAdm }, { data: isSuper }, { data: isFull }] = await Promise.all([sb.rpc('is_admin'), sb.rpc('is_super_user'), sb.rpc('is_full_admin')])
   if (!me || !isAdm) { app.innerHTML = '<h1>Admin</h1><div class="card">This area is for office admins.</div>'; return }
-  const tabs = [['announcements', 'Announcements'], ['attendance', 'Attendance'], ['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Agents'], ...((isSuper || isFull) ? [['dupes', 'Duplicates']] : []), ['creds', 'Credentials'], ['courses', 'Courses'], ['depts', 'Departments'], ['pages', 'Pages'], ['documents', 'Documents'], ...(isSuper ? [['roles', 'Admins']] : [])]
+  const tabs = [['announcements', 'Announcements'], ['push', 'Notifications'], ['attendance', 'Attendance'], ['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Agents'], ...((isSuper || isFull) ? [['dupes', 'Duplicates']] : []), ['creds', 'Credentials'], ['courses', 'Courses'], ['depts', 'Departments'], ['pages', 'Pages'], ['documents', 'Documents'], ...(isSuper ? [['roles', 'Admins']] : [])]
   const head = `<h1>Admin</h1><div class="chips">${tabs.map(([k, l]) => `<a class="chip ${k === tab ? 'on' : ''}" href="#/admin/${k}">${l}</a>`).join('')}</div>`
   if (tab === 'documents') { const m = await import('./documents.js'); return m.renderDocuments({ ...ctx, need: ctx.need || (() => true) }, head + '<p class="muted">Upload, edit and remove the files agents see under Office, Documents. <a href="#/documents"><u>View as agents see it</u></a></p>') }
   if (tab === 'agent') { const m = await import('./crm.js'); return m.renderAgentRecord(ctx, recId, `<p><a href="#/admin/agents">← All agents</a></p>`) }
@@ -239,6 +239,16 @@ export async function renderAdmin(ctx, tab = 'events') {
     document.querySelectorAll('[data-tog]').forEach(b => b.onclick = async () => { await sb.from('rooms').update({ active: b.dataset.on !== 'true' }).eq('id', b.dataset.tog); renderAdmin(ctx, 'rooms') })
   }
 
+  if (tab === 'push') {
+    const [{ data: cnt }, { data: recent }] = await Promise.all([sb.rpc('push_subscriber_count'), sb.from('push_outbox').select('id,kind,title,status,sent_count,created_at,contact_id').order('created_at', { ascending: false }).limit(15)])
+    app.innerHTML = head + `<p class="muted">Send a short alert to the phones and computers of agents who turned notifications on. <b>${cnt ?? 0}</b> agent${cnt === 1 ? ' has' : 's have'} it on right now. Agents turn it on themselves under Settings. Keep these for things that matter; email is still the place for anything long.</p>
+      <form class="card" id="pf" style="max-width:640px"><h3 style="margin-top:0">Send a notification</h3><label>Title</label><input name="title" required maxlength="60" placeholder="Short and clear"><label>Message</label><textarea name="body" rows="3" maxlength="140" placeholder="One or two short sentences"></textarea><label>Opens (optional)</label><select name="url"><option value="/#/">Home page</option><option value="/#/calendar">Calendar</option><option value="/#/openhouses">Open House Exchange</option><option value="/#/offmarket">Exclusives</option><option value="/#/help">Resources</option></select><p><button>Send to everyone who has it on</button></p><p id="msg"></p></form>
+      <h2>Recent</h2>${(recent || []).map(r => `<div class="tl"><time>${fFull(r.created_at)}</time><div><b>${esc(r.title)}</b> <span class="tag">${esc(r.kind)}</span> <span class="muted small">${r.status === 'sent' ? 'delivered to ' + r.sent_count + ' device' + (r.sent_count === 1 ? '' : 's') : esc(r.status)}${r.contact_id ? ' · one person' : ''}</span></div></div>`).join('') || '<p class="muted">Nothing sent yet.</p>'}`
+    document.getElementById('pf').onsubmit = async ev => { ev.preventDefault(); const f = fv(ev.target); if (!confirm(`Send this to every agent who has notifications on (${cnt ?? 0})?`)) return
+      const { error } = await sb.from('push_outbox').insert({ kind: 'manual', title: f.title.trim(), body: (f.body || '').trim() || null, url: f.url }); if (error) return msg(error.message, 1)
+      msg('Sending…'); const pm = await import('./push.js'); pm.kick(sb); setTimeout(() => renderAdmin(ctx, 'push'), 2500) }
+    return
+  }
   if (tab === 'dupes') {
     const { data } = await sb.from('contacts').select('id,first_name,last_name,email,phone,label,photo_url,bio,auth_user_id,created_at,source').limit(3000)
     const { data: extra } = await sb.from('contact_emails').select('email,contact_id')

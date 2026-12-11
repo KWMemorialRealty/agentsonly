@@ -131,10 +131,26 @@ export async function renderSettings(c) {
   const on = p?.status === 'subscribed'
   app.innerHTML = `<div class="ph"><div><h1>Settings</h1></div></div><div class="card" style="max-width:640px"><h3 style="margin-top:0">Office emails</h3><p>Open house exchange, off-market listings and the daily education update go to <b>${esc(me.email)}</b>.</p>
     <p>Status: <b>${on ? 'Receiving' : 'Unsubscribed'}</b></p><p><button id="t" class="${on ? 'ghost' : ''}">${on ? 'Unsubscribe' : 'Resubscribe'}</button></p><p id="msg"></p>
-    <p class="muted small">Active KW Memorial agents are expected to receive office messages. Unsubscribing here is honored immediately.</p></div>`
+    <p class="muted small">Active KW Memorial agents are expected to receive office messages. Unsubscribing here is honored immediately.</p></div>
+    <div class="card" style="max-width:640px" id="pushcard"><h3 style="margin-top:0">Phone and computer notifications</h3><p class="muted small">Loading…</p></div>`
   document.getElementById('t').onclick = async () => {
     const next = on ? 'unsubscribed' : 'subscribed'
     const { error } = await sb.from('email_preferences').update({ status: next, ...(next === 'unsubscribed' ? { unsubscribed_at: new Date().toISOString() } : { opted_in_at: new Date().toISOString() }) }).eq('contact_id', me.id)
     error ? (document.getElementById('msg').textContent = error.message) : renderSettings(c)
   }
+  const pm = await import('./push.js'); const box = document.getElementById('pushcard')
+  const drawPush = async () => {
+    const st = await pm.status(sb)
+    const { data: ps } = await sb.from('push_settings').select('announcements,approvals,classes').eq('contact_id', me.id).maybeSingle()
+    const v = { announcements: ps?.announcements !== false, approvals: ps?.approvals !== false, classes: ps?.classes !== false }
+    const note = { 'ios-install': 'On iPhone, add this site to your Home Screen first (Share button, then Add to Home Screen). Then open it from the Home Screen icon and come back here to turn notifications on.', unsupported: 'This browser does not support notifications. Try Chrome, Edge, or Safari on a recent phone.', denied: 'Notifications are blocked for this site. Allow them in your browser or phone settings, then come back.' }[st]
+    box.innerHTML = `<h3 style="margin-top:0">Phone and computer notifications</h3><p class="muted small" style="margin-top:0">Get a short alert for important office news and your open house approvals. Turned on per device, and you can switch it off any time.</p>
+      ${note ? `<p>${note}</p>` : `<p>This device: <b>${st === 'on' ? 'On' : 'Off'}</b></p><p><button id="pt" class="${st === 'on' ? 'ghost' : ''}">${st === 'on' ? 'Turn off on this device' : 'Turn on notifications'}</button> ${st === 'on' ? '<button id="ptest" class="ghost">Send me a test</button>' : ''}</p>
+      ${st === 'on' ? `<p class="small"><b>Send me:</b></p><label style="display:block"><input type="checkbox" data-pk="announcements" style="width:auto" ${v.announcements ? 'checked' : ''}> Important announcements</label><label style="display:block"><input type="checkbox" data-pk="approvals" style="width:auto" ${v.approvals ? 'checked' : ''}> Open house approvals</label><label style="display:block"><input type="checkbox" data-pk="classes" style="width:auto" ${v.classes ? 'checked' : ''}> Class and event alerts</label>` : ''}`}<p class="small" id="pmsg"></p>`
+    const pmsg = t => { const m = document.getElementById('pmsg'); if (m) m.textContent = t }
+    document.getElementById('pt')?.addEventListener('click', async () => { try { st === 'on' ? await pm.disable(sb) : await pm.enable(sb); drawPush() } catch (e) { pmsg(e.message || String(e)) } })
+    document.getElementById('ptest')?.addEventListener('click', async () => { const { error } = await sb.from('push_outbox').insert({ contact_id: me.id, kind: 'test', title: 'Test notification', body: 'Notifications are working on this device.', url: '/#/' }); if (error) return pmsg(error.message); pmsg('Sending…'); pm.kick(sb); setTimeout(() => pmsg('Sent. It should arrive in a few seconds.'), 1500) })
+    document.querySelectorAll('[data-pk]').forEach(cb => cb.addEventListener('change', async () => { const row = { contact_id: me.id, ...v }; row[cb.dataset.pk] = cb.checked; row.updated_at = new Date().toISOString(); await sb.from('push_settings').upsert(row) }))
+  }
+  drawPush()
 }
