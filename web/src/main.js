@@ -334,7 +334,7 @@ const showEvent = i => {
   dlg.querySelector('#evx').onclick = () => dlg.close()
   dlg.querySelectorAll('a[href^="#/"]').forEach(a => a.addEventListener('click', () => dlg.close()))
   dlg.showModal()
-  if (me && i.kind === 'Calendar' && i.google_event_id && !/^private event/i.test(i.title)) attendBox(dlg, i)
+  if (me && i.src === 'Calendar' && i.google_event_id && !/^private event/i.test(i.title)) attendBox(dlg, i)
 }
 async function attendBox(dlg, i) {
   const box = document.createElement('div'); box.className = 'attend'; dlg.querySelector('.evdl').appendChild(box)
@@ -427,7 +427,7 @@ const routes = {
     const items = [...(ev || []).map(e => ({ ...e, href: `#/event/${e.slug}`, kind: 'Event' })),
       ...(cal || []).filter(c => !evKeys.has(new Date(c.starts_at).getTime() + '|' + (c.location || '').toLowerCase())).map(c => ({ ...c, title: /^private event/i.test(c.title) ? 'Private event (room reserved)' : c.title, href: c.url, kind: 'Calendar' }))]
       .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
-    items.forEach((i, n) => { i.kind = classify(i); i.n = n })
+    items.forEach((i, n) => { i.src = i.kind; i.kind = classify(i); i.n = n })
     const cats = ['Classes', 'Committees', 'Social & office', 'Other'].filter(c => items.some(i => i.kind === c))
     const nowD = new Date(); if (calState.y == null) { calState.y = +d(nowD, { year: 'numeric' }); calState.m = +d(nowD, { month: 'numeric' }) - 1 }
     const link = i => `<a href="#/calendar" data-ev="${i.n}">`
