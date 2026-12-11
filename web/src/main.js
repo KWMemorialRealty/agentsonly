@@ -87,6 +87,7 @@ async function refresh() {
   if (session) {
     const { data: id, error } = await sb.rpc('claim_contact')
     if (!error && id) { const { data: c } = await sb.from('contacts').select('id,first_name,last_name,email,phone,photo_url,job_title').eq('id', id).maybeSingle(); me = c }
+    if (me) await prefsLoad()
   }
   const open = me || PREVIEW
   document.getElementById('menu').innerHTML = open ? MENU.map(([t, h, kids]) => kids
@@ -132,11 +133,28 @@ async function upcoming(limit = 40) {
 
 const DEFAULT_TILES = ['Calendar', 'Reserve', 'Directory', 'Documents', 'Departments', 'Office Information', 'Open Houses', 'Exclusives', 'Courses', 'Resources']
 const tilesGet = () => { try { const v = JSON.parse(localStorage.getItem('tiles') || 'null'); return Array.isArray(v) ? v.map(x => x === 'Agents' ? 'Directory' : x === 'Office' ? 'Office Information' : x === 'Help & resources' ? 'Resources' : x) : DEFAULT_TILES } catch { return DEFAULT_TILES } }
-const tilesSet = a => { try { localStorage.setItem('tiles', JSON.stringify(a)) } catch { /* private mode */ } }
+const tilesSet = a => { try { localStorage.setItem('tiles', JSON.stringify(a)) } catch { /* private mode */ } prefsSave() }
 let tileEdit = false
 const welcomed = () => { try { return localStorage.getItem('welcomed') === '1' } catch { return true } }
 const pinsGet = () => { try { return JSON.parse(localStorage.getItem('pins') || '[]').map(x => x === 'Help & resources' ? 'Resources' : x) } catch { return [] } }
-const pinsSet = a => { try { localStorage.setItem('pins', JSON.stringify(a)) } catch { /* private mode */ } }
+const pinsSet = a => { try { localStorage.setItem('pins', JSON.stringify(a)) } catch { /* private mode */ } prefsSave() }
+const PREF_KEYS = ['tiles', 'pins', 'welcomed', 'annDone', 'annAck']
+let prefTimer = null
+function prefsSave() {
+  if (!me) return
+  clearTimeout(prefTimer)
+  prefTimer = setTimeout(() => {
+    const data = {}; try { PREF_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v != null) data[k] = v }) } catch { return }
+    sb.from('user_prefs').upsert({ contact_id: me.id, data, updated_at: new Date().toISOString() }).then(() => {})
+  }, 400)
+}
+async function prefsLoad() {
+  if (!me) return
+  const { data: row } = await sb.from('user_prefs').select('data').eq('contact_id', me.id).maybeSingle()
+  if (row?.data) { try { PREF_KEYS.forEach(k => { if (row.data[k] != null) localStorage.setItem(k, row.data[k]) }) } catch { /* private mode */ } }
+  const have = row?.data || {}; let missing = false; try { PREF_KEYS.forEach(k => { if (have[k] == null && localStorage.getItem(k) != null) missing = true }) } catch { /* private mode */ }
+  if (!row || missing) prefsSave()
+}
 const tileHtml = ([t, h, i], pinned) => `<div class="tilewrap"><a class="tile" href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="_blank" rel="noopener"' : ''}>${ic(i)}<span>${t}</span></a><button class="pin ${pinned ? 'on' : ''}" data-pin="${t}" title="${pinned ? 'Unpin' : 'Pin to top'}" aria-label="Pin ${t}">★</button></div>`
 
 const annDismissed = () => { try { return JSON.parse(localStorage.getItem('annDone') || '[]') } catch { return [] } }
@@ -192,14 +210,14 @@ function importantPopup() {
   const dlg = document.createElement('dialog'); dlg.id = 'annpop'; dlg.className = 'annpop'
   dlg.innerHTML = `<div class="annpopin"><span class="pill">Important</span><h2 style="display:block;margin:10px 0 8px">${esc(title)}</h2>${body ? `<p style="margin:0 0 14px">${esc(body)}</p>` : ''}<p style="display:flex;gap:10px;flex-wrap:wrap;margin:0">${a ? `<a class="btn ghost" href="${esc(a.getAttribute('href'))}" ${a.target ? 'target="_blank" rel="noopener"' : ''}>${esc(a.textContent)}</a>` : ''}<button type="button" id="annok">Got it</button></p></div>`
   document.body.appendChild(dlg)
-  const done = () => { try { localStorage.setItem('annAck', JSON.stringify([...acked, id])) } catch { /* private mode */ } dlg.close(); dlg.remove() }
+  const done = () => { try { localStorage.setItem('annAck', JSON.stringify([...acked, id])) } catch { /* private mode */ } prefsSave(); dlg.close(); dlg.remove() }
   dlg.querySelector('#annok').onclick = done; dlg.querySelector('a.btn')?.addEventListener('click', done); dlg.addEventListener('cancel', done)
   dlg.showModal()
 }
 
 function wireHome() {
   importantPopup()
-  document.querySelectorAll('[data-annx]').forEach(b => b.addEventListener('click', () => { const g = annDismissed(); g.push(b.dataset.annx); try { localStorage.setItem('annDone', JSON.stringify(g)) } catch { /* private mode */ } b.closest('.annc').remove() }))
+  document.querySelectorAll('[data-annx]').forEach(b => b.addEventListener('click', () => { const g = annDismissed(); g.push(b.dataset.annx); try { localStorage.setItem('annDone', JSON.stringify(g)) } catch { /* private mode */ } prefsSave(); b.closest('.annc').remove() }))
   const f = document.getElementById('qbf'); if (!f) return
   const sel = f.room, len = f.len; const sync = () => { const m = +sel.selectedOptions[0].dataset.m; if ([...len.options].some(o => +o.value === m)) len.value = String(m) }; sel.onchange = sync; sync()
   f.onsubmit = async ev => {
@@ -279,7 +297,7 @@ document.addEventListener('keydown', e => {
 
 function wireHub() {
   document.getElementById('gsopen')?.addEventListener('click', openSearch)
-  document.getElementById('wdone')?.addEventListener('click', () => { try { localStorage.setItem('welcomed', '1') } catch { /* private mode */ } routes.home() })
+  document.getElementById('wdone')?.addEventListener('click', () => { try { localStorage.setItem('welcomed', '1') } catch { /* private mode */ } prefsSave(); routes.home() })
   document.getElementById('tcust')?.addEventListener('click', () => { tileEdit = !tileEdit; routes.home() })
   document.querySelectorAll('[data-vis]').forEach(b => b.addEventListener('click', () => { const n = b.dataset.vis; const v = tilesGet(); tilesSet(v.includes(n) ? v.filter(x => x !== n) : [...v, n]); routes.home() }))
   document.querySelectorAll('[data-pin]').forEach(b => b.addEventListener('click', e => {
@@ -395,7 +413,7 @@ const routes = {
           ${qb}
           ${mine}
           ${glance}
-          ${open ? `<h2 class="sh">${sic('grid', 'lst')}${tileEdit ? 'Choose your shortcuts' : 'Shortcuts'} <button type="button" class="linkbtn" id="tcust">${tileEdit ? 'Done' : 'Customize'}</button></h2><p class="muted small" style="margin:-6px 0 12px">${tileEdit ? 'Tap a shortcut to show or hide it.' : 'Tap the ★ on any shortcut to pin it to the top of this side.'}</p><div class="tiles small" style="margin-bottom:26px">${shown.map(t => tileEdit ? editTile(t) : tileHtml(t, false)).join('')}</div>` : ''}
+          ${open ? `<h2 class="sh">${sic('grid', 'lst')}<span>${tileEdit ? 'Choose your shortcuts' : 'Shortcuts'}</span><button type="button" class="linkbtn" id="tcust">${tileEdit ? 'Done' : 'Customize'}</button></h2><p class="muted small" style="margin:-6px 0 12px">${tileEdit ? 'Tap a shortcut to show or hide it.' : 'Tap the ★ on any shortcut to pin it to the top of this side.'}</p><div class="tiles small" style="margin-bottom:26px">${shown.map(t => tileEdit ? editTile(t) : tileHtml(t, false)).join('')}</div>` : ''}
         </div>
       </div>
 `
