@@ -171,3 +171,5 @@ button.ev,button.vcard{color:var(--ink);font-weight:inherit;padding:0;border-rad
 .card.help h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:16px}.card.help h3 svg{width:22px;height:22px;stroke:var(--red);fill:none;stroke-width:1.6;flex:none}
 .card.help a{display:block;padding:9px 4px;text-decoration:none;border-top:1px solid var(--line);color:var(--ink2);font-weight:550}.card.help a:hover{color:var(--ink);background:var(--hl)}.card.help a small{display:block;color:var(--mut);font-weight:400}
 #sbtn .sl{display:none}@media(min-width:861px){#sbtn{width:auto;padding:0 16px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}#sbtn .sl{display:inline}}
+.fakesearch svg{position:static;transform:none}
+@media(max-width:860px){.fakesearch{padding:14px 16px;font-size:15px}.now{padding:18px}.now h2{font-size:21px;line-height:1.2}.now .meta{font-size:14px}.hello h1{font-size:28px}}
