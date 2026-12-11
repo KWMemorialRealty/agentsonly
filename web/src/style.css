@@ -248,3 +248,4 @@ h2.sh a{margin-left:auto}.glance h3 .sh{gap:9px}.lbl2.sh{font-size:11px}
 @media(max-width:700px){.bc{min-height:64px;padding:4px}.bch{font-size:10px;padding-left:3px}}
 
 .glance,.qb,.qbrow>*{min-width:0;max-width:100%}.qbrow select{width:100%;min-width:0}
+.dash .starhint{margin:0 4px 18px}.dash .drest{margin-top:22px}@media(min-width:1000px){.dash .drest{margin-top:0}}
