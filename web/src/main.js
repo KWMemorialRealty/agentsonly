@@ -42,6 +42,7 @@ const ICON = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5M12 17v.5"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
   star: '<path d="M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8z"/>',
+  megaphone: '<path d="M3 11v3a1 1 0 001 1h2l4 4V6L6 10H4a1 1 0 00-1 1z"/><path d="M14 8a5 5 0 010 8M17 5a9 9 0 010 14"/>',
   print: '<path d="M7 9V3h10v6M7 17H5a2 2 0 01-2-2v-4a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2h-2"/><rect x="7" y="14" width="10" height="7"/>',
 }
 const sic = (k, c = '') => `<span class="sic ${c}">${ic(k)}</span>`
@@ -92,9 +93,10 @@ async function refresh() {
     ? `<div class="mi"><button type="button" aria-haspopup="true">${t}</button><div class="dd">${kids.map(([a, b, c]) => lk(a, b, c)).join('')}</div></div>`
     : `<div class="mi">${lk(t, h)}</div>`).join('') : `<div class="mi"><a href="#/calendar">Calendar</a></div><div class="mi"><a href="#/events">Events</a></div>`
   const init = me ? ((me.first_name || '?')[0] + (me.last_name || '')[0]).toUpperCase() : ''
-  document.getElementById('tools').innerHTML = `<button class="ibtn" id="sbtn" aria-label="Search">${ic('search')}<span class="sl">Search everything…</span><kbd class="sk">/</kbd></button>` + (me
+  document.getElementById('tools').innerHTML = `<button class="ibtn" id="sbtn" aria-label="Search">${ic('search')}<span class="sl">Search everything…</span><kbd class="sk">/</kbd></button><div class="trt">` + (me ? `<div class="helpwrap"><button class="ibtn" id="hlp" aria-label="Need help?" aria-haspopup="true">${ic('help')}</button><div class="helpdd" id="hlpd" hidden><b>Need help?</b><a href="tel:+12814080214">Contract hotline<small>281-408-0214</small></a><a href="mailto:it-admin@kwmemorial.com?subject=KW%20Memorial%20Support%20Request">Tech support<small>it-admin@kwmemorial.com</small></a><a href="mailto:compliance@kwmemorial.com">Compliance<small>compliance@kwmemorial.com</small></a><a href="mailto:legal@kwmemorial.com">Legal<small>legal@kwmemorial.com</small></a><a href="mailto:agentservices@kwmemorial.com">Agent services<small>agentservices@kwmemorial.com</small></a><a href="#/help" class="all">All resources</a></div></div>` : '') + (me
     ? `<div class="acct"><button class="av" aria-label="Account" aria-haspopup="true">${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="">` : esc(init)}</button><div class="dd"><a href="#/me">My Profile<small>${esc(me.first_name || '')} ${esc(me.last_name || '')}</small></a><a href="#/myevents">My Events</a><a href="#/reserve">Reservations</a><a href="#/settings">Settings</a><a href="#/" id="out">Sign out</a></div></div>`
-    : '<a class="btn" href="#/login">Sign in</a>')
+    : '<a class="btn" href="#/login">Sign in</a>') + '</div>'
+  { const h = document.getElementById('hlp'), p = document.getElementById('hlpd'); if (h) { h.onclick = e => { e.stopPropagation(); p.hidden = !p.hidden }; p.addEventListener('click', () => { p.hidden = true }) } }
   document.getElementById('drawerpn').innerHTML = `<p><a href="#/"><img src="/logo.png" alt="" style="height:44px"></a></p>` + (open ? MENU.map(([t, h, kids]) => kids ? `<details><summary>${t}</summary>${kids.map(([a, b]) => lk(a, b)).join('')}</details>` : `<details open><summary style="list-style:none">${lk(t, h)}</summary></details>`).join('') : '') + (me ? '<details open><summary style="list-style:none"><a href="#/me">My Profile</a></summary></details>' : '<p><a class="btn" href="#/login">Sign in</a></p>')
   const tab = (h, l, i) => `<a href="${h}">${ic(i)}${l}</a>`
   document.getElementById('tabbar').innerHTML = tab('#/', 'Home', 'home') + tab('#/calendar', 'Calendar', 'calendar') + tab('#/courses', 'Learn', 'school') + tab('#/documents', 'Docs', 'doc') + (open ? '<a href="#/more" id="moretab">' + ic('more') + 'More</a>' : tab('#/login', 'Sign in', 'user'))
@@ -136,6 +138,63 @@ const welcomed = () => { try { return localStorage.getItem('welcomed') === '1' }
 const pinsGet = () => { try { return JSON.parse(localStorage.getItem('pins') || '[]').map(x => x === 'Help & resources' ? 'Resources' : x) } catch { return [] } }
 const pinsSet = a => { try { localStorage.setItem('pins', JSON.stringify(a)) } catch { /* private mode */ } }
 const tileHtml = ([t, h, i], pinned) => `<div class="tilewrap"><a class="tile" href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="_blank" rel="noopener"' : ''}>${ic(i)}<span>${t}</span></a><button class="pin ${pinned ? 'on' : ''}" data-pin="${t}" title="${pinned ? 'Unpin' : 'Pin to top'}" aria-label="Pin ${t}">★</button></div>`
+
+const annDismissed = () => { try { return JSON.parse(localStorage.getItem('annDone') || '[]') } catch { return [] } }
+async function announcementBar(isAdmin) {
+  const nowIso = new Date().toISOString()
+  const { data } = await sb.from('announcements').select('*').lte('starts_at', nowIso).or(`ends_at.is.null,ends_at.gt.${nowIso}`).order('created_at', { ascending: false }).limit(5)
+  const gone = annDismissed()
+  const rows = (data || []).filter(x => !gone.includes(x.id))
+  const add = isAdmin ? `<a class="annadd" href="#/admin/announcements">+ Post an announcement</a>` : ''
+  return rows.map(x => `<div class="annc ${x.tone === 'urgent' ? 'urgent' : ''}" data-ann="${x.id}">${sic('megaphone', x.tone === 'urgent' ? 'cal' : 'lst')}<div class="at"><b>${esc(x.title)}</b>${x.body ? `<span>${esc(x.body)}</span>` : ''}</div>${x.link_url ? `<a class="btn ghost" href="${esc(x.link_url)}" ${/^https?:/i.test(x.link_url) ? 'target="_blank" rel="noopener"' : ''}>${esc(x.link_label || 'Read more')}</a>` : ''}<button type="button" class="x" data-annx="${x.id}" aria-label="Dismiss">✕</button></div>`).join('') + add
+}
+
+async function myStuff() {
+  if (!me) return ''
+  const now = Date.now(), nowIso = new Date().toISOString()
+  const parse = s => { const q = /[\[(]"?([^,"]+)"?,"?([^,")\]]+)/.exec(s); return q ? [q[1], q[2]] : [] }
+  const [rs, oh, bk, rm] = await Promise.all([
+    sb.from('event_rsvps').select('status,events(title,slug,starts_at)').eq('contact_id', me.id).neq('status', 'canceled').limit(30),
+    sb.from('oh_requests').select('status,oh_slots(starts_at,oh_listings(address))').eq('contact_id', me.id).in('status', ['pending', 'approved']).limit(30),
+    sb.from('bookings').select('title,during,room_id').eq('contact_id', me.id).eq('status', 'confirmed').order('created_at', { ascending: false }).limit(40),
+    sb.from('rooms').select('id,name'),
+  ])
+  const rn = Object.fromEntries((rm.data || []).map(r => [r.id, r.name]))
+  const items = []
+  for (const r of rs.data || []) if (r.events && new Date(r.events.starts_at) > now) items.push({ t: r.events.starts_at, k: 'Class', n: r.events.title, s: r.status.replace('_', ' '), h: '#/event/' + r.events.slug })
+  for (const r of oh.data || []) { const s = r.oh_slots; if (s && new Date(s.starts_at) > now) items.push({ t: s.starts_at, k: 'Open house', n: s.oh_listings?.address || 'Open house', s: r.status === 'approved' ? 'confirmed' : 'waiting for approval', h: '#/openhouses/mine' }) }
+  for (const b of bk.data || []) { const [s, e] = parse(b.during); if (s && new Date(e) > now) items.push({ t: s, k: 'Room', n: rn[b.room_id] || 'Room', s: fTime(s) + ' – ' + fTime(e), h: '#/reserve' }) }
+  items.sort((a, b) => new Date(a.t) - new Date(b.t))
+  const rows = items.slice(0, 5).map(x => `<a class="grow" href="${x.h}"><span class="gt">${esc(fDay(x.t))}<small>${esc(fTime(x.t))}</small></span><span class="gm"><b>${esc(x.n)}</b><small>${esc(x.k)} · ${esc(x.s)}</small></span></a>`).join('')
+  return `<section class="card glance"><h3><span class="sh">${sic('user', 'cal')}My upcoming</span> <a href="#/myevents">My events</a></h3>${rows || '<p class="muted small" style="margin:4px 0 0">Nothing coming up. Book a room or sign up for a class.</p>'}</section>`
+}
+
+async function quickBook() {
+  if (!me) return ''
+  const { data: rooms } = await sb.from('rooms').select('id,name,default_minutes').eq('active', true).order('name')
+  if (!rooms?.length) return ''
+  const t = new Date(); t.setSeconds(0, 0); t.setMinutes(t.getMinutes() < 30 ? 30 : 60)
+  const slots = Array.from({ length: 16 }, (_, i) => new Date(t.getTime() + i * 30 * 6e4))
+  const lens = [[30, '30 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours']]
+  return `<section class="card glance qb"><h3><span class="sh">${sic('reserve', 'cal')}Book a room, today</span> <a href="#/reserve">Other days</a></h3>
+    <form id="qbf"><div class="qbrow"><label>Room<select name="room">${rooms.map(r => `<option value="${r.id}" data-m="${r.default_minutes}">${esc(r.name)}</option>`).join('')}</select></label>
+    <label>Start<select name="start">${slots.map(s => `<option value="${s.toISOString()}">${esc(fTime(s))}</option>`).join('')}</select></label>
+    <label>Length<select name="len">${lens.map(([m, l]) => `<option value="${m}" ${m === 60 ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <button>Book it</button> <span id="qbm" class="small"></span></form></section>`
+}
+
+function wireHome() {
+  document.querySelectorAll('[data-annx]').forEach(b => b.addEventListener('click', () => { const g = annDismissed(); g.push(b.dataset.annx); try { localStorage.setItem('annDone', JSON.stringify(g)) } catch { /* private mode */ } b.closest('.annc').remove() }))
+  const f = document.getElementById('qbf'); if (!f) return
+  const sel = f.room, len = f.len; const sync = () => { const m = +sel.selectedOptions[0].dataset.m; if ([...len.options].some(o => +o.value === m)) len.value = String(m) }; sel.onchange = sync; sync()
+  f.onsubmit = async ev => {
+    ev.preventDefault(); const m = document.getElementById('qbm'); const s = new Date(f.start.value), e = new Date(s.getTime() + f.len.value * 6e4)
+    m.className = 'small'; m.textContent = 'Booking…'
+    const { error } = await sb.from('bookings').insert({ room_id: f.room.value, contact_id: me.id, title: `${me.first_name} ${me.last_name}`, during: `[${s.toISOString()},${e.toISOString()})`, status: 'confirmed' })
+    if (error) { m.className = 'small err'; m.textContent = /overlap|exclusion/i.test(error.message) ? 'That room is already booked for part of that time. Try another time or room.' : error.message }
+    else { m.className = 'small ok'; m.textContent = `Booked: ${f.room.selectedOptions[0].text}, ${fTime(s)} to ${fTime(e)}.`; setTimeout(() => routes.home(), 1800) }
+  }
+}
 
 async function glances() {
   const nowIso = new Date().toISOString(), week = new Date(Date.now() + 7 * 864e5).toISOString()
@@ -197,6 +256,7 @@ function openSearch() {
   if (!dlg.open) dlg.showModal()
   document.getElementById('gsq').focus(); document.getElementById('gsq').select()
 }
+document.addEventListener('click', e => { const p = document.getElementById('hlpd'); if (p && !p.hidden && !e.target.closest('.helpwrap')) p.hidden = true })
 document.addEventListener('keydown', e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch() }
   else if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && !document.activeElement?.isContentEditable) { e.preventDefault(); openSearch() }
@@ -281,7 +341,8 @@ const routes = {
       ${live[0] && next[0] ? `<hr><div class="meta">Up next: <b>${esc(next[0].title)}</b> · ${fTime(next[0].starts_at)}</div>` : ''}</div>` : `<div class="now"><span class="pill">All clear</span><h2>No events right now</h2><div class="meta">Check the calendar for what's coming.</div><a class="btn" href="#/calendar">Open calendar</a></div>`
     const feat = ev.filter(e => new Date(e.starts_at) > now).slice(0, 4)
     const open = me || PREVIEW
-    const glance = open ? await glances() : ''
+    const isAdm = me ? !!(await sb.rpc('is_admin')).data : false
+    const [glance, ann, mine, qb] = open ? await Promise.all([glances(), announcementBar(isAdm), myStuff(), quickBook()]) : ['', '', '', '']
     const p = pinsGet(); const vis = tilesGet()
     const starred = TILES.filter(t => p.includes(t[0]))
     const shown = TILES.filter(t => tileEdit ? true : (vis.includes(t[0]) && !p.includes(t[0])))
@@ -289,6 +350,7 @@ const routes = {
     app.innerHTML = `<div class="hello"><div class="date">${d(new Date(), { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>${greet()}${me?.first_name ? ', ' + esc(me.first_name) : ''}!</h1></div>
       ${me && !welcomed() ? `<div class="card welcome"><b>Welcome to Agents Only.</b> Three quick things to try:<ol><li><b>Search</b> for anything from the top of any page, or press <b>/</b>.</li><li>Tap the <b>★</b> on a shortcut to pin it right under the search bar.</li><li>Tap <b>Customize</b> to pick the shortcuts you use.</li></ol><button type="button" id="wdone">Got it</button></div>` : ''}
       ${open ? (me ? '' : '<div class="card"><b>Preview.</b> This is a look at the new agent hub. Real sign-in and personal data are switched on later.</div>') : '<div class="card"><b>Agents:</b> <a href="#/login"><u>sign in</u></a> to open the whole hub. Events below are open to everyone.</div>'}
+      ${ann ? `<div class="annwrap">${ann}</div>` : ''}
       <div class="dash">
         <div class="dcol dcal">
           <div class="hero compact">${card}${open ? await todayStrip(true) : '<div></div>'}</div>
@@ -296,12 +358,14 @@ const routes = {
         </div>
         <div class="dcol drest">
           ${open && !tileEdit ? (starred.length ? `<div class="starbar"><div class="lbl2 sh" style="margin-left:0">${sic('star', 'gold')}Your starred</div><div class="tiles small">${starred.map(t => tileHtml(t, true)).join('')}</div></div>` : '<p class="muted small starhint">Tap the ★ on any shortcut below to pin it here.</p>') : ''}
+          ${qb}
+          ${mine}
           ${glance}
           ${open ? `<h2 class="sh">${sic('grid', 'lst')}${tileEdit ? 'Choose your shortcuts' : 'Shortcuts'} <button type="button" class="linkbtn" id="tcust">${tileEdit ? 'Done' : 'Customize'}</button></h2><p class="muted small" style="margin:-6px 0 12px">${tileEdit ? 'Tap a shortcut to show or hide it.' : 'Tap the ★ on any shortcut to pin it to the top of this side.'}</p><div class="tiles small" style="margin-bottom:26px">${shown.map(t => tileEdit ? editTile(t) : tileHtml(t, false)).join('')}</div>` : ''}
         </div>
       </div>
 `
-    wireHub()
+    wireHub(); wireHome()
   },
 
   async help() {

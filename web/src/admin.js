@@ -5,7 +5,7 @@ export async function renderAdmin(ctx, tab = 'events') {
   const { sb, app, esc, me, fFull } = ctx
   const [{ data: isAdm }, { data: isSuper }, { data: isFull }] = await Promise.all([sb.rpc('is_admin'), sb.rpc('is_super_user'), sb.rpc('is_full_admin')])
   if (!me || !isAdm) { app.innerHTML = '<h1>Admin</h1><div class="card">This area is for office admins.</div>'; return }
-  const tabs = [['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Agents'], ['creds', 'Credentials'], ['courses', 'Courses'], ['depts', 'Departments'], ['pages', 'Pages'], ['documents', 'Documents'], ...(isSuper ? [['roles', 'Admins']] : [])]
+  const tabs = [['announcements', 'Announcements'], ['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Agents'], ['creds', 'Credentials'], ['courses', 'Courses'], ['depts', 'Departments'], ['pages', 'Pages'], ['documents', 'Documents'], ...(isSuper ? [['roles', 'Admins']] : [])]
   const head = `<h1>Admin</h1><div class="chips">${tabs.map(([k, l]) => `<a class="chip ${k === tab ? 'on' : ''}" href="#/admin/${k}">${l}</a>`).join('')}</div>`
   if (tab === 'documents') { const m = await import('./documents.js'); return m.renderDocuments({ ...ctx, need: ctx.need || (() => true) }, head + '<p class="muted">Upload, edit and remove the files agents see under Office, Documents. <a href="#/documents"><u>View as agents see it</u></a></p>') }
   if (tab === 'agent') { const m = await import('./crm.js'); return m.renderAgentRecord(ctx, recId, `<p><a href="#/admin/agents">← All agents</a></p>`) }
@@ -170,6 +170,28 @@ export async function renderAdmin(ctx, tab = 'events') {
     return
   }
 
+  if (tab === 'announcements') {
+    const { data } = await sb.from('announcements').select('*').order('created_at', { ascending: false }).limit(30)
+    const now = Date.now()
+    const live = x => new Date(x.starts_at) <= now && (!x.ends_at || new Date(x.ends_at) > now)
+    app.innerHTML = head + `<form class="card" id="f"><h3 style="margin-top:0">Post an announcement</h3><p class="muted small" style="margin:0 0 8px">It shows at the top of every agent's home page until it expires. Agents can dismiss it.</p>
+      <label>Message</label><input name="title" required maxlength="140" placeholder="Office closed Thursday, Dec 24">
+      <label>More detail (optional)</label><textarea name="body" rows="3" maxlength="500"></textarea>
+      <label>Link (optional)</label><input name="url" placeholder="https://… or choose a page below"><label>Link button says</label><input name="label" placeholder="Read more">
+      <label>Show for</label><select name="days"><option value="3">3 days</option><option value="7" selected>1 week</option><option value="14">2 weeks</option><option value="30">1 month</option><option value="0">Until I remove it</option></select>
+      <label>Style</label><select name="tone"><option value="info">Notice</option><option value="urgent">Important</option></select>
+      <p><button>Post it</button></p><p id="msg"></p></form>
+      <h2>Announcements</h2>${(data || []).map(x => `<div class="tl"><time>${live(x) ? '<span class="tag ok">Showing</span>' : '<span class="tag">Expired</span>'}</time><div><b>${esc(x.title)}</b>${x.tone === 'urgent' ? ' <span class="tag">Important</span>' : ''}<br><span class="muted small">${x.ends_at ? 'Until ' + fFull(x.ends_at) : 'Until removed'}</span><br><button class="ghost" data-rm="${x.id}">Remove</button></div></div>`).join('') || '<p class="muted">Nothing posted yet.</p>'}`
+    await addPagePicker(sb, '#f input[name=url]')
+    document.getElementById('f').onsubmit = async ev => {
+      ev.preventDefault(); const f = fv(ev.target)
+      const url = (f.url || '').trim(); if (url && !/^(https?:|mailto:|tel:|#\/)/i.test(url)) return msg('The link must start with https:// or be a page on this site.', 1)
+      const { error } = await sb.from('announcements').insert({ title: f.title.trim(), body: f.body?.trim() || null, link_url: url || null, link_label: f.label?.trim() || (url ? 'Read more' : null), tone: f.tone, ends_at: +f.days ? new Date(Date.now() + f.days * 864e5).toISOString() : null })
+      error ? msg(error.message, 1) : renderAdmin(ctx, 'announcements')
+    }
+    document.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { if (!confirm('Remove this announcement?')) return; const { error } = await sb.from('announcements').delete().eq('id', b.dataset.rm); error ? alert(error.message) : renderAdmin(ctx, 'announcements') })
+    return
+  }
   if (tab === 'rooms') {
     const { data } = await sb.from('rooms').select('*').order('name')
     app.innerHTML = head + `<form class="card" id="f"><h3 style="margin-top:0">Add a bookable room</h3><label>Room name</label><input name="name" required><label>Photo link</label><input name="image_url" placeholder="https://…"><label>Default booking length (minutes)</label><input type="number" name="mins" value="60" min="15" step="15"><label>Notes</label><input name="notes"><p><button>Add room</button></p><p id="msg"></p></form>

@@ -1,0 +1,1 @@
+-- Applied via MCP: announcements table (RLS: agents read, admins write).
