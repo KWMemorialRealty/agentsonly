@@ -302,6 +302,12 @@ const routes = {
   async agents() { const m = await import('./people.js'); return m.renderAgents(ctx()) },
   async me() { const m = await import('./people.js'); return m.renderMe(ctx()) },
   async myevents() { const m = await import('./people.js'); return m.renderMyEvents(ctx()) },
+  async unsubscribe() {
+    const t = new URLSearchParams((location.hash.split('?')[1] || '')).get('t') || ''
+    app.innerHTML = `<div class="card" style="max-width:520px;margin:40px auto;text-align:center"><h1 style="margin-top:0">Unsubscribe</h1><p id="um">${t ? 'Stop all email from KW Memorial Agents Only?' : 'This unsubscribe link is not complete. Open it again from the email.'}</p>${t ? '<p><button id="ub">Yes, unsubscribe me</button></p>' : ''}<p class="muted small">You can turn email back on any time in Settings after you sign in.</p></div>`
+    const b = document.getElementById('ub'); if (!b) return
+    b.onclick = async () => { b.disabled = true; const { data, error } = await sb.functions.invoke('email-send', { body: { action: 'unsubscribe', token: t } }); document.getElementById('um').textContent = !error && data?.ok ? 'You are unsubscribed. No more emails will be sent.' : 'We could not find that link. Please use the unsubscribe link in your most recent email.'; b.remove() }
+  },
   async settings() { const m = await import('./people.js'); return m.renderSettings(ctx()) },
 
   async page(slug) {
@@ -481,7 +487,7 @@ async function postBoard(table, title, dateCol, fields, hasDate) {
 
 
 async function route() {
-  const [, base, ...rest] = location.hash.replace(/^#/, '').split('/')
+  const [, base0, ...rest] = location.hash.replace(/^#/, '').split('/'); const base = (base0 || '').split('?')[0]
   const fn = routes[base || 'home'] || routes.home
   const cur = '#/' + (base || '')
   document.querySelectorAll('#tabbar a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === cur))
