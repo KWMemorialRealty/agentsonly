@@ -30,7 +30,7 @@ export async function renderAgents(c) {
     const g = document.getElementById('grp').value
     const r = rows.filter(a => (!g || (g === 'staff') === !!a.staff_group) && (!q || `${a.first_name} ${a.last_name}`.toLowerCase().includes(q)) && F.every(([k]) => { const v = document.getElementById('f_' + k).value; return !v || has(a, k, v) }))
     document.getElementById('n').textContent = `${r.length} ${r.length === 1 ? 'person' : 'people'}`
-    const mobile = window.matchMedia('(max-width:700px)').matches
+    const mobile = true
     const COL = ['#c8102e', '#2f3a55', '#9a7a2e', '#6b4a9a', '#2f7a52', '#b8631c']
     const col = a => COL[(a.last_name || a.first_name || '?').charCodeAt(0) % COL.length]
     const ask = a => { const t = a.staff_title || a.job_title || 'Agent'; const sp = a.staff_group ? [] : list(a.specialties).slice(0, 2); return sp.length ? t + ' · ' + sp.join(', ') : t }
