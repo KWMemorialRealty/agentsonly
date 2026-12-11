@@ -191,9 +191,28 @@ export async function renderAdmin(ctx, tab = 'events') {
 
   if (tab === 'attendance') {
     const since = new Date(Date.now() - 120 * 864e5).toISOString()
-    const { data } = await sb.from('calendar_attendance').select('google_event_id,title,starts_at,status,contacts(first_name,last_name)').gte('starts_at', since).order('starts_at', { ascending: false }).limit(2000)
-    const g = new Map(); for (const r of data || []) { const e = g.get(r.google_event_id) || { title: r.title, t: r.starts_at, going: [], att: [] }; (r.status === 'attended' ? e.att : e.going).push(r.contacts ? r.contacts.first_name + ' ' + r.contacts.last_name : 'Unknown'); g.set(r.google_event_id, e) }
-    app.innerHTML = head + `<p class="muted">Agents tap "I'm going" or "I attended this" on calendar events. Here is who marked each one, over the last 4 months.</p>${[...g.values()].map(e => `<div class="card"><b>${esc(e.title)}</b> <span class="muted small">${fFull(e.t)}</span><br><span class="tag ok">${e.att.length} attended</span> <span class="tag">${e.going.length} going</span><details style="margin-top:8px"><summary>See names</summary>${e.att.length ? `<p class="small"><b>Attended:</b> ${e.att.sort().map(esc).join(', ')}</p>` : ''}${e.going.length ? `<p class="small"><b>Going:</b> ${e.going.sort().map(esc).join(', ')}</p>` : ''}</details></div>`).join('') || '<div class="card muted">Nobody has marked an event yet.</div>'}`
+    const [{ data }, { data: evs }, { data: ppl }] = await Promise.all([
+      sb.from('calendar_attendance').select('id,contact_id,google_event_id,title,starts_at,status,confirmed,contacts(first_name,last_name)').gte('starts_at', since).order('starts_at', { ascending: false }).limit(3000),
+      sb.from('calendar_events').select('google_event_id,title,starts_at').not('google_event_id', 'is', null).gte('starts_at', new Date(Date.now() - 60 * 864e5).toISOString()).lte('starts_at', new Date(Date.now() + 1 * 864e5).toISOString()).order('starts_at', { ascending: false }).limit(300),
+      sb.from('contacts').select('id,first_name,last_name,email').eq('label', 'active_agent').order('last_name').limit(2000)])
+    const g = new Map(); for (const r of data || []) { const e = g.get(r.google_event_id) || { id: r.google_event_id, title: r.title, t: r.starts_at, rows: [] }; e.rows.push(r); g.set(r.google_event_id, e) }
+    for (const x of evs || []) if (!g.has(x.google_event_id) && !/^private event/i.test(x.title)) g.set(x.google_event_id, { id: x.google_event_id, title: x.title, t: x.starts_at, rows: [] })
+    const pk = new Map((ppl || []).map(p => [`${p.first_name} ${p.last_name} · ${p.email || ''}`, p.id]))
+    const nm = r => r.contacts ? r.contacts.first_name + ' ' + r.contacts.last_name : 'Unknown'
+    const events = [...g.values()].sort((a, b) => new Date(b.t) - new Date(a.t))
+    const card = e => { const conf = e.rows.filter(r => r.confirmed).length, past = new Date(e.t) <= Date.now()
+      return `<div class="card" data-ev="${esc(e.id)}"><b>${esc(e.title)}</b> <span class="muted small">${fFull(e.t)}</span><br><span class="tag ok">${conf} confirmed</span> <span class="tag">${e.rows.length - conf} not confirmed</span>
+        <details style="margin-top:8px"${e.rows.length && past && e.rows.some(r => !r.confirmed) ? ' open' : ''}><summary>${e.rows.length ? 'Names' : 'Add people'}</summary>
+        ${e.rows.sort((a, b) => nm(a).localeCompare(nm(b))).map(r => `<div style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #eee;flex-wrap:wrap"><label style="margin:0;display:flex;gap:8px;align-items:center;flex:1;min-width:180px"><input type="checkbox" style="width:auto" data-cf="${r.id}" ${r.confirmed ? 'checked' : ''}> <span>${esc(nm(r))}</span></label><span class="muted small">${r.status === 'attended' ? 'said they attended' : 'said they were going'}</span><button class="ghost" data-del="${r.id}">Remove</button></div>`).join('') || '<p class="muted small">Nobody yet.</p>'}
+        ${e.rows.some(r => !r.confirmed) ? `<p style="margin:10px 0 4px"><button class="ghost" data-all="${esc(e.id)}">Confirm everyone listed</button></p>` : ''}
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><input list="pl" class="addp" placeholder="Add an agent who was there (type a name)" style="flex:1;min-width:200px"><button class="ghost" data-add="${esc(e.id)}">Add as confirmed</button></div></details></div>` }
+    app.innerHTML = head + `<p class="muted">Agents tap "I'm going" on calendar events. After the event, tick the box next to each agent who was really there. Confirmed attendance shows on that agent's profile. Add anyone who was there but didn't tap, and remove anyone who wasn't.</p><datalist id="pl">${[...pk.keys()].map(k => `<option value="${esc(k)}">`).join('')}</datalist><p id="msg"></p>${events.map(card).join('') || '<div class="card muted">No events in the last 2 months.</div>'}`
+    const run = async (q) => { const { error } = await q; error ? msg(error.message, 1) : renderAdmin(ctx, 'attendance') }
+    document.querySelectorAll('[data-cf]').forEach(c => c.onchange = async () => { const { error } = await sb.from('calendar_attendance').update({ confirmed: c.checked, updated_at: new Date().toISOString() }).eq('id', c.dataset.cf); if (error) { msg(error.message, 1); c.checked = !c.checked } })
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => confirm('Remove this person from the event?') && run(sb.from('calendar_attendance').delete().eq('id', b.dataset.del)))
+    document.querySelectorAll('[data-all]').forEach(b => b.onclick = () => run(sb.from('calendar_attendance').update({ confirmed: true }).eq('google_event_id', b.dataset.all).eq('confirmed', false)))
+    document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const e = g.get(b.dataset.add), id = pk.get(b.parentNode.querySelector('.addp').value.trim()); if (!id) return msg('Pick the name from the list that appears as you type.', 1)
+      run(sb.from('calendar_attendance').upsert({ contact_id: id, google_event_id: e.id, title: e.title, starts_at: e.t, status: 'attended', confirmed: true }, { onConflict: 'contact_id,google_event_id' })) })
     return
   }
   if (tab === 'announcements') {

@@ -24,18 +24,20 @@ const when = x => x ? new Date(x).toLocaleDateString('en-US', { timeZone: 'Ameri
 
 // Everything an agent has attended or completed: office-logged classes, event RSVPs, course progress.
 export async function history(sb, id, esc) {
-  const [{ data: att }, { data: rs }, { data: pr }, { data: cs }, { data: sec }, { data: st }] = await Promise.all([
+  const [{ data: att }, { data: rs }, { data: pr }, { data: cs }, { data: sec }, { data: st }, { data: ca }] = await Promise.all([
     sb.from('attendance').select('id,kind,title,occurred_on,hours,notes').eq('contact_id', id).order('occurred_on', { ascending: false }),
     sb.from('event_rsvps').select('id,status,checked_in_at,events(title,starts_at)').eq('contact_id', id),
     sb.from('course_progress').select('step_id,completed_at').eq('contact_id', id),
-    sb.from('courses').select('id,title'), sb.from('course_sections').select('id,course_id'), sb.from('course_steps').select('id,section_id')])
+    sb.from('courses').select('id,title'), sb.from('course_sections').select('id,course_id'), sb.from('course_steps').select('id,section_id'),
+    sb.from('calendar_attendance').select('id,title,starts_at,status,confirmed').eq('contact_id', id).lt('starts_at', new Date().toISOString()).order('starts_at', { ascending: false })])
   const secCourse = Object.fromEntries((sec || []).map(s => [s.id, s.course_id])), stepCourse = Object.fromEntries((st || []).map(s => [s.id, secCourse[s.section_id]]))
   const total = {}, done = {}; (st || []).forEach(s => { const c = stepCourse[s.id]; total[c] = (total[c] || 0) + 1 })
   ;(pr || []).forEach(p => { const c = stepCourse[p.step_id]; if (c) done[c] = (done[c] || 0) + 1 })
   const courses = (cs || []).filter(c => done[c.id]).map(c => `<div class="tl"><time>Course</time><div><b>${esc(c.title)}</b><br><span class="muted small">${done[c.id]} of ${total[c.id]} steps done${done[c.id] >= total[c.id] ? ' · complete' : ''}</span></div></div>`)
   const events = (rs || []).filter(r => r.events && r.status !== 'canceled').sort((a, b) => new Date(b.events.starts_at) - new Date(a.events.starts_at)).map(r => `<div class="tl"><time>${when(r.events.starts_at)}</time><div><b>${esc(r.events.title)}</b><br><span class="muted small">Event · ${r.checked_in_at ? 'attended' : esc(r.status)}</span></div></div>`)
+  const cal = (ca || []).map(r => `<div class="tl"><time>${when(r.starts_at)}</time><div><b>${esc(r.title)}</b><br><span class="muted small">Calendar event · ${r.confirmed ? '<b style="color:#1a7f37">✓ attendance confirmed</b>' : 'waiting for the office to confirm'}</span></div></div>`)
   const logged = (att || []).map(a => `<div class="tl"><time>${when(a.occurred_on)}</time><div><b>${esc(a.title)}</b> <span class="tag">${esc(a.kind)}</span>${a.hours ? ` <span class="muted small">${a.hours} hr</span>` : ''}${a.notes ? `<br><span class="muted small">${esc(a.notes)}</span>` : ''}<span data-attdel="${a.id}"></span></div></div>`)
-  return { att: att || [], html: [...logged, ...events, ...courses].join('') || '<p class="muted">Nothing recorded yet.</p>' }
+  return { att: att || [], html: [...logged, ...cal, ...events, ...courses].join('') || '<p class="muted">Nothing recorded yet.</p>' }
 }
 
 // Admin: the full record for one agent

@@ -379,14 +379,14 @@ const showEvent = i => {
 async function attendBox(dlg, i) {
   const box = document.createElement('div'); box.className = 'attend'; dlg.querySelector('.evdl').appendChild(box)
   const draw = async () => {
-    const { data: row } = await sb.from('calendar_attendance').select('id,status').eq('contact_id', me.id).eq('google_event_id', i.google_event_id).maybeSingle()
+    const { data: row } = await sb.from('calendar_attendance').select('id,status,confirmed').eq('contact_id', me.id).eq('google_event_id', i.google_event_id).maybeSingle()
     const started = new Date(i.starts_at) <= Date.now()
     const base = { contact_id: me.id, google_event_id: i.google_event_id, title: i.title, starts_at: i.starts_at }
     const set = async status => { const { error } = row ? await sb.from('calendar_attendance').update({ status, updated_at: new Date().toISOString() }).eq('id', row.id) : await sb.from('calendar_attendance').insert({ ...base, status }); if (error) alert(error.message); else draw() }
     const clear = async () => { await sb.from('calendar_attendance').delete().eq('id', row.id); draw() }
-    if (row?.status === 'attended') box.innerHTML = `<span class="ok">✓ You attended this.</span> <button type="button" class="ghost" id="atu">Undo</button>`
+    if (row?.confirmed) box.innerHTML = `<span class="ok">✓ Your attendance is confirmed. It shows on your profile.</span>`
     else if (row && !started) box.innerHTML = `<span class="ok">✓ You're going.</span> <button type="button" class="ghost" id="atu">Undo</button>`
-    else if (row) box.innerHTML = `<button type="button" id="ata">I attended this</button> <button type="button" class="ghost" id="atu">I didn't go</button>`
+    else if (row) box.innerHTML = `<span class="ok">✓ ${row.status === 'attended' ? 'You marked that you attended.' : 'You said you were going.'}</span> <span class="muted small">The office confirms who was there, then it shows on your profile.</span> <button type="button" class="ghost" id="atu">I didn't go</button>`
     else box.innerHTML = started ? `<button type="button" id="ata">I attended this</button>` : `<button type="button" id="atg">I'm going</button>`
     box.querySelector('#atg')?.addEventListener('click', () => set('going'))
     box.querySelector('#ata')?.addEventListener('click', () => set('attended'))
