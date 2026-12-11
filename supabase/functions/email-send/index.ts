@@ -73,17 +73,22 @@ async function processOutbox() {
   const { data: rows } = await sb.from('email_outbox').select('*').eq('status', 'pending').order('id').limit(100)
   if (!rows?.length) return { sent: 0 }
   const day = new Date().toISOString().slice(0, 10)
+  const { data: prefs } = await sb.from('email_preferences').select('contact_id,status,unsub_token').in('contact_id', [...new Set(rows.map((r) => r.to_contact_id))])
+  const pm = new Map((prefs || []).map((x) => [x.contact_id, x]))
+  const skip: Record<string, number[]> = {}
+  const addSkip = (why: string, id: number) => (skip[why] ||= []).push(id)
+  const soldKinds = new Set<string>()
+  if (!LIVE) for (const k of BULK) { const { count } = await sb.from('email_outbox').select('id', { count: 'exact', head: true }).eq('kind', k).eq('status', 'sent').gte('sent_at', day); if (count) soldKinds.add(k) }
   const seenBulk = new Set<string>()
+  // deno-lint-ignore no-explicit-any
   const batch: { row: any; payload: any }[] = []
   for (const r of rows) {
-    const { data: pref } = await sb.from('email_preferences').select('status,unsub_token').eq('contact_id', r.to_contact_id).maybeSingle()
-    if (!pref || pref.status !== 'subscribed') { await sb.from('email_outbox').update({ status: 'skipped', error: 'unsubscribed' }).eq('id', r.id); continue }
+    const pref = pm.get(r.to_contact_id)
+    if (!pref || pref.status !== 'subscribed') { addSkip('unsubscribed', r.id); continue }
     let to = r.to_email, subject = r.subject
     if (!LIVE) {
       if (BULK.has(r.kind)) {
-        if (seenBulk.has(r.kind)) { await sb.from('email_outbox').update({ status: 'skipped', error: 'test mode: one sample sent' }).eq('id', r.id); continue }
-        const { count } = await sb.from('email_outbox').select('id', { count: 'exact', head: true }).eq('kind', r.kind).eq('status', 'sent').gte('sent_at', day)
-        if (count) { await sb.from('email_outbox').update({ status: 'skipped', error: 'test mode: one sample sent' }).eq('id', r.id); continue }
+        if (seenBulk.has(r.kind) || soldKinds.has(r.kind)) { addSkip('test mode: one sample sent', r.id); continue }
         seenBulk.add(r.kind)
       }
       subject = `[TEST for ${r.to_email}] ${subject}`; to = TEST_TO
@@ -91,19 +96,21 @@ async function processOutbox() {
     const unsub = `${SITE}/#/unsubscribe?t=${pref.unsub_token}`
     batch.push({ row: r, payload: { from: FROM, to: [to], subject, html: page(r.kind, r.data, r.subject, unsub), headers: { 'List-Unsubscribe': `<${FN}?t=${pref.unsub_token}>, <${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } })
   }
+  for (const [why, ids] of Object.entries(skip)) await sb.from('email_outbox').update({ status: 'skipped', error: why }).in('id', ids)
   let sent = 0
   for (let i = 0; i < batch.length; i += 50) {
     const chunk = batch.slice(i, i + 50)
     const res = await fetch('https://api.resend.com/emails/batch', { method: 'POST', headers: { Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(chunk.map((c) => c.payload)) })
     const j = await res.json().catch(() => ({}))
+    const now = new Date().toISOString()
     if (res.ok && Array.isArray(j.data)) {
-      for (let k = 0; k < chunk.length; k++) await sb.from('email_outbox').update({ status: 'sent', sent_at: new Date().toISOString(), resend_id: j.data[k]?.id ?? null, attempts: chunk[k].row.attempts + 1 }).eq('id', chunk[k].row.id)
+      await Promise.all(chunk.map((c, k) => sb.from('email_outbox').update({ status: 'sent', sent_at: now, resend_id: j.data[k]?.id ?? null, attempts: c.row.attempts + 1 }).eq('id', c.row.id)))
       sent += chunk.length
     } else {
-      for (const c of chunk) await sb.from('email_outbox').update({ status: c.row.attempts >= 2 ? 'failed' : 'pending', attempts: c.row.attempts + 1, error: JSON.stringify(j).slice(0, 300) }).eq('id', c.row.id)
+      await Promise.all(chunk.map((c) => sb.from('email_outbox').update({ status: c.row.attempts >= 2 ? 'failed' : 'pending', attempts: c.row.attempts + 1, error: JSON.stringify(j).slice(0, 300) }).eq('id', c.row.id)))
     }
   }
-  return { sent }
+  return { sent, skipped: Object.values(skip).flat().length }
 }
 
 Deno.serve(async (req) => {

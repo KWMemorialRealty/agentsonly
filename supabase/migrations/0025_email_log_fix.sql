@@ -1,0 +1,2 @@
+-- Applied to the project: email_queue_digest / email_queue_education now log with status 'started' and upsert on (kind, send_day).
+-- (See the live function definitions; 0024 holds the original versions.)
