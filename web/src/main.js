@@ -134,6 +134,21 @@ const pinsGet = () => { try { return JSON.parse(localStorage.getItem('pins') || 
 const pinsSet = a => { try { localStorage.setItem('pins', JSON.stringify(a)) } catch { /* private mode */ } }
 const tileHtml = ([t, h, i], pinned) => `<div class="tilewrap"><a class="tile" href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="_blank" rel="noopener"' : ''}>${ic(i)}<span>${t}</span></a><button class="pin ${pinned ? 'on' : ''}" data-pin="${t}" title="${pinned ? 'Unpin' : 'Pin to top'}" aria-label="Pin ${t}">★</button></div>`
 
+async function glances() {
+  const nowIso = new Date().toISOString(), week = new Date(Date.now() + 7 * 864e5).toISOString()
+  const [sl, om] = await Promise.all([
+    sb.from('oh_slots').select('id,starts_at,ends_at,host_contact_id,host_name,oh_listings(address,city,asking_price,is_rental)').neq('status', 'canceled').gte('ends_at', nowIso).lte('starts_at', week).order('starts_at').limit(5),
+    sb.from('om_posts').select('id,kind,neighborhood,neighborhoods,zip,price_low,price_high,old_price,new_price,beds,expires_at,created_at').neq('status', 'removed').gt('expires_at', nowIso).order('created_at', { ascending: false }).limit(4),
+  ])
+  const KL = { off_market: 'Off-market', coming_soon: 'Coming soon', new_listing: 'New listing', price_reduction: 'Price reduction', needs_push: 'Needs a push', buyer: 'Buyer need', event: 'Event' }
+  const short = n => n == null || n === '' ? '' : n >= 1e6 ? '$' + +(n / 1e6).toFixed(2) + 'M' : n >= 1000 ? '$' + Math.round(n / 1000) + 'K' : '$' + n
+  const slots = (sl.data || []).filter(s => s.oh_listings)
+  const ohRows = slots.map(s => `<a class="grow" href="#/openhouses"><span class="gt">${esc(fDay(s.starts_at))}<small>${esc(fTime(s.starts_at))}</small></span><span class="gm"><b>${esc(s.oh_listings.address)}</b><small>${esc(s.oh_listings.city || '')}${s.oh_listings.asking_price ? ' · ' + short(s.oh_listings.asking_price) + (s.oh_listings.is_rental ? '/mo' : '') : ''}</small></span>${s.host_contact_id ? '<span class="tag ok">Hosted</span>' : '<span class="tag need">Needs host</span>'}</a>`).join('')
+  const omRows = (om.data || []).map(x => { const loc = x.neighborhood || (x.neighborhoods || []).join(', ') || x.zip || ''; const pr = x.new_price ? `${short(x.old_price)} → ${short(x.new_price)}` : x.price_low ? short(x.price_low) + (x.price_high ? '–' + short(x.price_high) : '') : ''; return `<a class="grow" href="#/offmarket"><span class="gm"><b>${esc(KL[x.kind] || x.kind)}</b><small>${esc([loc, pr, x.beds ? x.beds + ' bd' : ''].filter(Boolean).join(' · '))}</small></span></a>` }).join('')
+  const box = (t, link, rows, none) => `<section class="card glance"><h3>${t} <a href="${link}">See all</a></h3>${rows || `<p class="muted small" style="margin:4px 0 0">${none}</p>`}</section>`
+  return `<div class="glances">${box('Open houses this week', '#/openhouses', ohRows, 'No open houses scheduled yet. Add one from the Open House Exchange.')}${box('Newest exclusives', '#/offmarket', omRows, 'Nothing posted right now.')}</div>`
+}
+
 async function runSearch(q) {
   const like = `%${q.replace(/[%,]/g, ' ')}%`
   const [ev, cal, vid, par, wov, docs, pg, dit, crs, ppl] = await Promise.all([
@@ -262,6 +277,7 @@ const routes = {
       ${live[0] && next[0] ? `<hr><div class="meta">Up next: <b>${esc(next[0].title)}</b> · ${fTime(next[0].starts_at)}</div>` : ''}</div>` : `<div class="now"><span class="pill">All clear</span><h2>No events right now</h2><div class="meta">Check the calendar for what's coming.</div><a class="btn" href="#/calendar">Open calendar</a></div>`
     const feat = ev.filter(e => new Date(e.starts_at) > now).slice(0, 4)
     const open = me || PREVIEW
+    const glance = open ? await glances() : ''
     const p = pinsGet(); const vis = tilesGet()
     const shown = TILES.filter(t => tileEdit || vis.includes(t[0]) || p.includes(t[0]))
     const sorted = [...shown.filter(t => p.includes(t[0])), ...shown.filter(t => !p.includes(t[0]))]
@@ -271,6 +287,7 @@ const routes = {
       ${open ? `<button type="button" class="search fakesearch" id="gsopen">${ic('search')}<span>Search events, documents, agents, forms and links…</span><kbd>/</kbd></button>` : ''}
       ${open ? (me ? '' : '<div class="card"><b>Preview.</b> This is a look at the new agent hub. Real sign-in and personal data are switched on later.</div>') : '<div class="card"><b>Agents:</b> <a href="#/login"><u>sign in</u></a> to open the whole hub. Events below are open to everyone.</div>'}
       <div class="hero">${card}${open ? await todayStrip(true) : '<div></div>'}</div>
+      ${glance}
       ${open ? `<h2>${tileEdit ? 'Choose your shortcuts' : 'Your shortcuts'} <button type="button" class="linkbtn" id="tcust">${tileEdit ? 'Done' : 'Customize'}</button></h2>${tileEdit ? '<p class="muted small" style="margin:-6px 0 12px">Tap a shortcut to show or hide it. Star one on the home page to keep it first.</p>' : ''}<div class="tiles" style="margin-bottom:26px">${sorted.map(t => tileEdit ? editTile(t) : tileHtml(t, p.includes(t[0]))).join('')}</div>` : ''}
       ${feat.length ? `<h2>Upcoming events <a href="#/events">See all</a></h2><div class="evcards">${feat.map(evCard).join('')}</div>` : ''}
 `
