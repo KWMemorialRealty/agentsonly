@@ -153,16 +153,18 @@ async function myStuff() {
   if (!me) return ''
   const now = Date.now(), nowIso = new Date().toISOString()
   const parse = s => { const q = /[\[(]"?([^,"]+)"?,"?([^,")\]]+)/.exec(s); return q ? [q[1], q[2]] : [] }
-  const [rs, oh, bk, rm] = await Promise.all([
+  const [rs, oh, bk, rm, ca] = await Promise.all([
     sb.from('event_rsvps').select('status,events(title,slug,starts_at)').eq('contact_id', me.id).neq('status', 'canceled').limit(30),
     sb.from('oh_requests').select('status,oh_slots(starts_at,oh_listings(address))').eq('contact_id', me.id).in('status', ['pending', 'approved']).limit(30),
     sb.from('bookings').select('title,during,room_id').eq('contact_id', me.id).eq('status', 'confirmed').order('created_at', { ascending: false }).limit(40),
     sb.from('rooms').select('id,name'),
+    sb.from('calendar_attendance').select('title,starts_at,status').eq('contact_id', me.id).eq('status', 'going').gt('starts_at', nowIso).order('starts_at').limit(20),
   ])
   const rn = Object.fromEntries((rm.data || []).map(r => [r.id, r.name]))
   const items = []
   for (const r of rs.data || []) if (r.events && new Date(r.events.starts_at) > now) items.push({ t: r.events.starts_at, k: 'Class', n: r.events.title, s: r.status.replace('_', ' '), h: '#/event/' + r.events.slug })
   for (const r of oh.data || []) { const s = r.oh_slots; if (s && new Date(s.starts_at) > now) items.push({ t: s.starts_at, k: 'Open house', n: s.oh_listings?.address || 'Open house', s: r.status === 'approved' ? 'confirmed' : 'waiting for approval', h: '#/openhouses/mine' }) }
+  for (const r of ca.data || []) items.push({ t: r.starts_at, k: 'Calendar', n: r.title, s: "you're going", h: '#/calendar' })
   for (const b of bk.data || []) { const [s, e] = parse(b.during); if (s && new Date(e) > now) items.push({ t: s, k: 'Room', n: rn[b.room_id] || 'Room', s: fTime(s) + ' – ' + fTime(e), h: '#/reserve' }) }
   items.sort((a, b) => new Date(a.t) - new Date(b.t))
   const rows = items.slice(0, 5).map(x => `<a class="grow" href="${x.h}"><span class="gt">${esc(fDay(x.t))}<small>${esc(fTime(x.t))}</small></span><span class="gm"><b>${esc(x.n)}</b><small>${esc(x.k)} · ${esc(x.s)}</small></span></a>`).join('')
