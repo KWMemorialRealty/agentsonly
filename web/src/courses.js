@@ -45,7 +45,9 @@ export async function renderCourse(c, id) {
   if (!need()) return
   const [{ data: co }, { data: secs }] = await Promise.all([sb.from('courses').select('*').eq('id', id).maybeSingle(), sb.from('course_sections').select('*').eq('course_id', id).order('sort_order')])
   if (!co) { app.innerHTML = '<p>Course not found.</p>'; return }
-  const { data: steps } = await sb.from('course_steps').select('*').in('section_id', (secs || []).map(s => s.id)).order('sort_order')
+  const { data: stepRows } = await sb.from('course_steps').select('*').in('section_id', (secs || []).map(s => s.id)).order('sort_order')
+  const secIdx = new Map((secs || []).map((s, i) => [s.id, i]))
+  const steps = (stepRows || []).slice().sort((a, b) => (secIdx.get(a.section_id) - secIdx.get(b.section_id)) || (a.sort_order - b.sort_order))
   const done = new Set(me ? ((await sb.from('course_progress').select('step_id').eq('contact_id', me.id)).data || []).map(x => x.step_id) : [])
   const total = (steps || []).length, n = (steps || []).filter(x => done.has(x.id)).length
   const first = (steps || []).find(x => !done.has(x.id))
