@@ -235,7 +235,7 @@ export async function renderBoard(app, token) {
       rows += `<div class="row ${c}"><span class="t">${esc(fT(i.s).replace(' ', ''))}</span><span class="n">${esc(i.title)}<small>${i.s <= now ? `Until ${esc(fT(i.e))}` : esc(dur(i.e - i.s))}${i.location ? ' · ' + esc(i.location) : ''}</small></span></div>`
     }
     if (!cur.length && !marked) rows = (todayList.length ? rows : '') + mk()
-    if (!todayList.length) rows += '<div class="row"><span class="t"></span><span class="n">Nothing scheduled today</span></div>'
+    if (!todayList.length) rows += '<div class="row"><span class="n">Nothing scheduled today</span></div>'
     const tom = later.slice(0, 3).map(i => `<div class="row" style="padding:10px 0"><span class="t" style="width:auto;font-size:14px;min-width:96px">${esc(new Date(i.s).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: TZ }))}</span><span class="n" style="font-size:16px">${esc(fT(i.s).replace(' ', ''))} · ${esc(i.title)}</span></div>`).join('')
     rs.innerHTML = `<div class="L"><div><div class="eye">KW Memorial · Agents Only</div><div class="rule"></div><h1>${esc(data.board.name)}</h1><div class="sub">${esc(fD(now))}</div></div><div>${L}</div></div>
       <div class="R"><div class="hd"><span class="eye">Today</span><span>${esc(fT(now))}</span></div>${rows}${tom ? `<div class="hd" style="margin-top:22px"><span class="eye">Coming up</span><span></span></div>${tom}` : ''}<div class="foot2">Schedule updates automatically</div></div>`
