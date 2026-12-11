@@ -67,7 +67,7 @@ form.card{max-width:640px}.err{color:#b00020}.ok{color:#1b7a3a}
 .tile{display:flex;align-items:center;gap:12px;padding:16px 18px;background:#fff;border:1px solid var(--line);border-radius:16px;text-decoration:none;font-weight:650;box-shadow:var(--sh);transition:.15s;height:100%}
 .tile:hover{border-color:var(--hlb);background:var(--hl);transform:translateY(-2px);color:var(--ink)}
 .tile svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.6;flex:none}
-.pin{position:absolute;top:6px;right:8px;background:none;color:#cfccc5;padding:2px 6px;font-size:17px;border-radius:6px;line-height:1}.pin.on,.pin:hover{color:#8a8a90;background:none}
+.pin{position:absolute;top:6px;right:8px;background:none;color:#cfccc5;padding:2px 6px;font-size:17px;border-radius:6px;line-height:1}.pin:hover{color:#d9bc7e;background:none}.pin.on,.pin.on:hover{color:#c9a45c;background:none;text-shadow:0 0 1px rgba(160,120,40,.35)}
 .evcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
 .ev{background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;text-decoration:none;box-shadow:var(--sh);display:flex;flex-direction:column;transition:.15s}.ev:hover{transform:translateY(-3px);border-color:var(--hlb);background:var(--hl)}
 .ev .im{aspect-ratio:16/9;background:linear-gradient(135deg,#14151a,#4a1020);display:grid;place-items:center;color:#fff;font-weight:800;letter-spacing:.04em;position:relative}
