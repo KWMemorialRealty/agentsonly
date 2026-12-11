@@ -40,8 +40,11 @@ const ICON = {
   doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
   more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5M12 17v.5"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  star: '<path d="M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8z"/>',
   print: '<path d="M7 9V3h10v6M7 17H5a2 2 0 01-2-2v-4a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2h-2"/><rect x="7" y="14" width="10" height="7"/>',
 }
+const sic = (k, c = '') => `<span class="sic ${c}">${ic(k)}</span>`
 const ic = k => `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`
 
 const KWLOGOS = '#/documents'
@@ -145,8 +148,8 @@ async function glances() {
   const slots = (sl.data || []).filter(s => s.oh_listings)
   const ohRows = slots.map(s => `<a class="grow" href="#/openhouses"><span class="gt">${esc(fDay(s.starts_at))}<small>${esc(fTime(s.starts_at))}</small></span><span class="gm"><b>${esc(s.oh_listings.address)}</b><small>${esc(s.oh_listings.city || '')}${s.oh_listings.asking_price ? ' · ' + short(s.oh_listings.asking_price) + (s.oh_listings.is_rental ? '/mo' : '') : ''}</small></span>${s.host_contact_id ? '<span class="tag ok">Hosted</span>' : '<span class="tag need">Needs host</span>'}</a>`).join('')
   const omRows = (om.data || []).map(x => { const loc = x.neighborhood || (x.neighborhoods || []).join(', ') || x.zip || ''; const pr = x.new_price ? `${short(x.old_price)} → ${short(x.new_price)}` : x.price_low ? short(x.price_low) + (x.price_high ? '–' + short(x.price_high) : '') : ''; return `<a class="grow" href="#/offmarket"><span class="gm"><b>${esc(KL[x.kind] || x.kind)}</b><small>${esc([loc, pr, x.beds ? x.beds + ' bd' : ''].filter(Boolean).join(' · '))}</small></span></a>` }).join('')
-  const box = (t, link, rows, none) => `<section class="card glance"><h3>${t} <a href="${link}">See all</a></h3>${rows || `<p class="muted small" style="margin:4px 0 0">${none}</p>`}</section>`
-  return `<div class="glances">${box('Open houses this week', '#/openhouses', ohRows, 'No open houses scheduled yet. Add one from the Open House Exchange.')}${box('Newest exclusives', '#/offmarket', omRows, 'Nothing posted right now.')}</div>`
+  const box = (t, link, rows, none, icon) => `<section class="card glance"><h3><span class="sh">${sic(icon, 'lst')}${t}</span> <a href="${link}">See all</a></h3>${rows || `<p class="muted small" style="margin:4px 0 0">${none}</p>`}</section>`
+  return `<div class="glances">${box('Open houses this week', '#/openhouses', ohRows, 'No open houses scheduled yet. Add one from the Open House Exchange.', 'oh')}${box('Newest exclusives', '#/offmarket', omRows, 'Nothing posted right now.', 'exclusives')}</div>`
 }
 
 async function runSearch(q) {
@@ -223,7 +226,7 @@ async function todayStrip(hero) {
   { const keep = items.filter(x => new Date(x.ends_at) > Date.now()); const more = keep.length - 4; items.length = 0; items.push(...keep.slice(0, 4)); items.more = more }
   if (!items.length) return hero ? '<div class="today"><p class="muted" style="padding:14px 0">Nothing else on the calendar today.</p></div>' : ''
   const now = Date.now()
-  return `<div class="today"><div class="lbl2" style="margin-left:0">Today in the office</div>${items.map(x => { const live = new Date(x.starts_at) <= now && new Date(x.ends_at) > now, done = new Date(x.ends_at) <= now
+  return `<div class="today"><div class="lbl2 sh" style="margin-left:0">${sic('calendar', 'cal')}Today in the office</div>${items.map(x => { const live = new Date(x.starts_at) <= now && new Date(x.ends_at) > now, done = new Date(x.ends_at) <= now
     return `<div class="trow ${done ? 'done' : ''}"><time>${fTime(x.starts_at)}</time><div><b>${x.href ? `<a href="${esc(x.href)}">${esc(x.title)}</a>` : esc(x.title)}</b>${live ? ' <span class="pill">Now</span>' : ''}<br><span class="muted small">${esc(x.location || '')}</span></div></div>` }).join('')}<p style="margin:8px 0 10px"><a href="#/calendar" class="seeall">${items.more > 0 ? `+${items.more} more today · ` : ''}Open the calendar</a></p></div>`
 }
 
@@ -286,11 +289,17 @@ const routes = {
     app.innerHTML = `<div class="hello"><div class="date">${d(new Date(), { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>${greet()}${me?.first_name ? ', ' + esc(me.first_name) : ''}!</h1></div>
       ${me && !welcomed() ? `<div class="card welcome"><b>Welcome to Agents Only.</b> Three quick things to try:<ol><li><b>Search</b> for anything from the top of any page, or press <b>/</b>.</li><li>Tap the <b>★</b> on a shortcut to pin it right under the search bar.</li><li>Tap <b>Customize</b> to pick the shortcuts you use.</li></ol><button type="button" id="wdone">Got it</button></div>` : ''}
       ${open ? (me ? '' : '<div class="card"><b>Preview.</b> This is a look at the new agent hub. Real sign-in and personal data are switched on later.</div>') : '<div class="card"><b>Agents:</b> <a href="#/login"><u>sign in</u></a> to open the whole hub. Events below are open to everyone.</div>'}
-      <div class="hero compact">${card}${open ? await todayStrip(true) : '<div></div>'}</div>
-      ${open && !tileEdit ? (starred.length ? `<div class="starbar"><div class="lbl2" style="margin-left:0"><span class="gold">★</span> Your starred</div><div class="tiles small">${starred.map(t => tileHtml(t, true)).join('')}</div></div>` : '<p class="muted small starhint">Tap the ★ on any shortcut below to pin it here.</p>') : ''}
-      ${glance}
-      ${feat.length ? `<h2>Upcoming events <a href="#/events">See all</a></h2><div class="evcards">${feat.map(evCard).join('')}</div>` : ''}
-      ${open ? `<h2>${tileEdit ? 'Choose your shortcuts' : 'Shortcuts'} <button type="button" class="linkbtn" id="tcust">${tileEdit ? 'Done' : 'Customize'}</button></h2><p class="muted small" style="margin:-6px 0 12px">${tileEdit ? 'Tap a shortcut to show or hide it.' : 'Tap the ★ on any shortcut to pin it to the top of this page.'}</p><div class="tiles small" style="margin-bottom:26px">${shown.map(t => tileEdit ? editTile(t) : tileHtml(t, false)).join('')}</div>` : ''}
+      <div class="dash">
+        <div class="dcol dcal">
+          <div class="hero compact">${card}${open ? await todayStrip(true) : '<div></div>'}</div>
+          ${feat.length ? `<h2 class="sh">${sic('events', 'cal')}Upcoming events <a href="#/events">See all</a></h2><div class="evcards">${feat.map(evCard).join('')}</div>` : ''}
+        </div>
+        <div class="dcol drest">
+          ${open && !tileEdit ? (starred.length ? `<div class="starbar"><div class="lbl2 sh" style="margin-left:0">${sic('star', 'gold')}Your starred</div><div class="tiles small">${starred.map(t => tileHtml(t, true)).join('')}</div></div>` : '<p class="muted small starhint">Tap the ★ on any shortcut below to pin it here.</p>') : ''}
+          ${glance}
+          ${open ? `<h2 class="sh">${sic('grid', 'lst')}${tileEdit ? 'Choose your shortcuts' : 'Shortcuts'} <button type="button" class="linkbtn" id="tcust">${tileEdit ? 'Done' : 'Customize'}</button></h2><p class="muted small" style="margin:-6px 0 12px">${tileEdit ? 'Tap a shortcut to show or hide it.' : 'Tap the ★ on any shortcut to pin it to the top of this side.'}</p><div class="tiles small" style="margin-bottom:26px">${shown.map(t => tileEdit ? editTile(t) : tileHtml(t, false)).join('')}</div>` : ''}
+        </div>
+      </div>
 `
     wireHub()
   },
