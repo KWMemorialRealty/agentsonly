@@ -196,3 +196,52 @@ export async function renderRoom(app, token) {
   timer = setInterval(() => { if (!location.hash.startsWith('#/room/')) return unmountRoom(); if (view === 'home') home() }, 15000)
   poll = setInterval(async () => { if (view === 'home') { await load(); home() } }, 30000)
 }
+
+// Schedule board for the lobby / training room iPads: #/board/<token>. Read-only; shows what is on in the room(s).
+export async function renderBoard(app, token) {
+  unmountRoom()
+  document.body.classList.add('kiosk')
+  if (!document.getElementById('rs-css')) {
+    const st = document.createElement('style'); st.id = 'rs-css'; st.textContent = CSS; document.head.appendChild(st)
+    const lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Inter:wght@400;500;600&display=swap'; document.head.appendChild(lk)
+  }
+  app.innerHTML = '<div id="rs"></div>'
+  const rs = document.getElementById('rs')
+  const fit = () => { const s = Math.min(innerWidth / 1180, innerHeight / 820); rs.style.transform = `scale(${s})`; rs.style.left = (innerWidth - 1180 * s) / 2 + 'px'; rs.style.top = (innerHeight - 820 * s) / 2 + 'px' }
+  fit(); addEventListener('resize', fit)
+  let data = null, offset = 0
+  const load = async () => {
+    const { data: d, error } = await sb.rpc('board_screen', { p_token: token })
+    if (error || !d) { if (!data) rs.innerHTML = '<div class="L"><div class="eye">KW Memorial · Agents Only</div><h1 style="margin-top:26px">This screen is not set up</h1><p class="note">Ask an admin for a fresh link under Admin, Rooms.</p></div>'; return false }
+    data = d; offset = Date.parse(d.now) - Date.now(); return true
+  }
+  const draw = () => {
+    const now = Date.now() + offset
+    const items = data.items.map(i => ({ ...i, s: Date.parse(i.starts), e: Date.parse(i.ends) })).filter(i => i.e > now)
+    const today = dayKey(now)
+    const cur = items.filter(i => i.s <= now)
+    const todayList = items.filter(i => dayKey(i.s) === today || i.s <= now)
+    const nextAll = items.filter(i => i.s > now)
+    const later = items.filter(i => dayKey(i.s) !== today && i.s > now)
+    const nxt = nextAll[0]
+    const L = cur.length
+      ? `<div class="st"><span class="dot" style="background:#e8695a"></span><span class="stl" style="color:#e8695a">In session</span></div><div class="big" style="font-size:${cur[0].title.length > 28 ? 52 : 68}px">${esc(cur[0].title)}</div><div class="mid">Until ${esc(fT(cur[0].e))}${cur[0].location ? ' · ' + esc(cur[0].location) : ''}</div>${cur.length > 1 ? `<div class="dim">Also: ${cur.slice(1).map(c => esc(c.title)).join(' · ')}</div>` : ''}${nxt ? `<div class="dim" style="margin-top:22px">Next · ${esc(fT(nxt.s))} · ${esc(nxt.title)}</div>` : ''}`
+      : `<div class="st"><span class="dot" style="background:#5fb88a"></span><span class="stl" style="color:#5fb88a">Available</span></div><div class="big" style="font-size:84px">${nxt ? `Until ${esc(fT(nxt.s))}` : 'Open all day'}</div>${nxt ? `<div class="mid">Next · ${esc(nxt.title)}</div><div class="dim">${dayKey(nxt.s) === today ? 'Today' : esc(fD(nxt.s))} · ${esc(fT(nxt.s))}</div>` : '<div class="dim">Nothing else scheduled</div>'}`
+    let rows = '', marked = false
+    const mk = () => `<div class="now"><i></i><b></b><span>NOW ${esc(fT(now))}</span></div>`
+    for (const i of todayList.slice(0, 7)) {
+      if (!cur.length && !marked && i.s > now) { rows += mk(); marked = true }
+      const c = i.s <= now ? 'cur' : (i === nxt ? 'nxt' : '')
+      rows += `<div class="row ${c}"><span class="t">${esc(fT(i.s).replace(' ', ''))}</span><span class="n">${esc(i.title)}<small>${i.s <= now ? `Until ${esc(fT(i.e))}` : esc(dur(i.e - i.s))}${i.location ? ' · ' + esc(i.location) : ''}</small></span></div>`
+    }
+    if (!cur.length && !marked) rows = (todayList.length ? rows : '') + mk()
+    if (!todayList.length) rows += '<div class="row"><span class="t"></span><span class="n">Nothing scheduled today</span></div>'
+    const tom = later.slice(0, 3).map(i => `<div class="row" style="padding:10px 0"><span class="t" style="width:auto;font-size:14px;min-width:96px">${esc(new Date(i.s).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: TZ }))}</span><span class="n" style="font-size:16px">${esc(fT(i.s).replace(' ', ''))} · ${esc(i.title)}</span></div>`).join('')
+    rs.innerHTML = `<div class="L"><div><div class="eye">KW Memorial · Agents Only</div><div class="rule"></div><h1>${esc(data.board.name)}</h1><div class="sub">${esc(fD(now))}</div></div><div>${L}</div></div>
+      <div class="R"><div class="hd"><span class="eye">Today</span><span>${esc(fT(now))}</span></div>${rows}${tom ? `<div class="hd" style="margin-top:22px"><span class="eye">Coming up</span><span></span></div>${tom}` : ''}<div class="foot2">Schedule updates automatically</div></div>`
+  }
+  if (!(await load())) return
+  draw()
+  timer = setInterval(() => { if (!location.hash.startsWith('#/board/')) return unmountRoom(); draw() }, 15000)
+  poll = setInterval(async () => { await load(); draw() }, 60000)
+}

@@ -182,6 +182,9 @@ export async function renderAdmin(ctx, tab = 'events') {
       if (ex) return show(ex.token)
       const n = mk(); const { error } = await sb.from('room_display_tokens').insert({ room_id: id, token: n }); error ? msg(error.message, 1) : show(n)
     })
+    { const { data: bd } = await sb.from('board_display_tokens').select('token,name').order('name')
+      const hdr = document.createElement('div'); hdr.innerHTML = `<h2>Schedule boards</h2><p class="muted small">Read-only screens for the training room and boardroom iPads. Open the link on the iPad, then Share, Add to Home Screen. Anyone with a link can view that board, so keep it on the iPad only.</p>${(bd || []).map(x => `<div class="tl"><time></time><div><b>${esc(x.name)}</b><br><input readonly value="${esc(location.origin + '/#/board/' + x.token)}" style="width:100%" onclick="this.select()"><p style="margin:6px 0 0"><a class="btn ghost" href="${esc(location.origin + '/#/board/' + x.token)}" target="_blank" rel="noopener">Preview</a></p></div></div>`).join('') || '<p class="muted">No boards.</p>'}`
+      app.appendChild(hdr) }
     document.querySelectorAll('[data-tog]').forEach(b => b.onclick = async () => { await sb.from('rooms').update({ active: b.dataset.on !== 'true' }).eq('id', b.dataset.tog); renderAdmin(ctx, 'rooms') })
   }
 

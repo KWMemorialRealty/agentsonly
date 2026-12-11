@@ -1,0 +1,1 @@
+-- Applied via MCP: board_display_tokens table + board_screen(token) RPC (calendar/events/bookings by location), seeded Tuthill Training Room and Bezemer Boardroom.

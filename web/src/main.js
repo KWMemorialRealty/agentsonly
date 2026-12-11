@@ -323,6 +323,7 @@ const routes = {
   async agents() { const m = await import('./people.js'); return m.renderAgents(ctx()) },
   async me() { const m = await import('./people.js'); return m.renderMe(ctx()) },
   async myevents() { const m = await import('./people.js'); return m.renderMyEvents(ctx()) },
+  async board(t) { const m = await import('./roomscreen.js'); return m.renderBoard(app, t) },
   async room(t) { const m = await import('./roomscreen.js'); return m.renderRoom(app, t) },
   async unsubscribe() {
     const t = new URLSearchParams((location.hash.split('?')[1] || '')).get('t') || ''
@@ -510,7 +511,7 @@ async function postBoard(table, title, dateCol, fields, hasDate) {
 
 async function route() {
   const [, base0, ...rest] = location.hash.replace(/^#/, '').split('/'); const base = (base0 || '').split('?')[0]
-  if (base !== 'room') document.body.classList.remove('kiosk')
+  if (base !== 'room' && base !== 'board') document.body.classList.remove('kiosk')
   const fn = routes[base || 'home'] || routes.home
   const cur = '#/' + (base || '')
   document.querySelectorAll('#tabbar a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === cur))
