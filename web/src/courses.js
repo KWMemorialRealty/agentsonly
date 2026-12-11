@@ -6,6 +6,20 @@ const player = (esc, safeUrl, u) => {
   return /\.(mp4|webm|mov)(\?|$)/i.test(u) ? `<video src="${esc(safeUrl(u))}" controls style="width:100%;border-radius:14px"></video>` : `<a class="btn" href="${esc(safeUrl(u))}" target="_blank" rel="noopener">Open lesson</a>`
 }
 
+const bodyHtml = (b, esc) => {
+  const tok = /\[([^\]]+)\]\((#\/[^\s)]+|https?:\/\/[^\s)]+)\)/g
+  const onlyLinks = l => l.trim() && !l.replace(tok, '').trim()
+  const raw = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener"><u>$1</u></a>')
+  const out = []; let text = [], links = []
+  const flush = () => { if (text.length) out.push(`<p class="sbody">${text.join('<br>')}</p>`); text = [] }
+  const flushL = () => { if (links.length) out.push(`<div class="steplinks">${links.join('')}</div>`); links = [] }
+  for (const l of b.split('\n')) {
+    if (onlyLinks(l)) { flush(); for (const m of l.matchAll(tok)) links.push(`<a href="${esc(m[2])}"${m[2][0] === '#' ? '' : ' target="_blank" rel="noopener"'}>${esc(m[1])}${m[2][0] === '#' ? '' : ' ↗'}</a>`) }
+    else { flushL(); text.push(l.trim() ? raw(l) : '') }
+  }
+  flush(); flushL()
+  return out.join('')
+}
 export async function renderCourses(c) {
   const { sb, app, esc, me, need } = c
   if (!need()) return
@@ -35,7 +49,7 @@ export async function renderCourse(c, id) {
     <style>@media(max-width:800px){.cgrid{grid-template-columns:1fr!important}}</style>`
   const show = sid => {
     const x = steps.find(s => s.id === sid); const i = steps.indexOf(x), nx = steps[i + 1]
-    document.getElementById('stage').innerHTML = `<h3 style="margin-top:0">${esc(x.title)}</h3>${x.video_url || !x.body ? player(esc, safeUrl, x.video_url) : ''}${x.body ? `<p style="margin-top:14px">${esc(x.body).replace(/\[([^\]]+)\]\((#\/[^\s)]+|https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<]+)/g, (m, t, u, raw) => raw ? `<a href="${raw}" target="_blank" rel="noopener"><u>${raw}</u></a>` : u[0] === '#' ? `<a class="btn" href="${u}">${t}</a>` : `<a href="${u}" target="_blank" rel="noopener"><u>${t}</u></a>`).replace(/\n/g, '<br>')}</p>` : ''}
+    document.getElementById('stage').innerHTML = `<h3 style="margin-top:0">${esc(x.title)}</h3>${x.video_url || !x.body ? player(esc, safeUrl, x.video_url) : ''}${x.body ? bodyHtml(x.body, esc) : ''}
       <p style="margin-top:14px">${me ? `<button id="mk">${done.has(x.id) ? 'Mark as not done' : 'Mark complete'}</button> ` : ''}${nx ? `<button class="ghost" data-step="${nx.id}">Next: ${esc(nx.title)}</button>` : ''}</p>`
     wire(); document.getElementById('stage').scrollIntoView({ behavior: 'smooth', block: 'start' })
     document.getElementById('mk')?.addEventListener('click', async () => {
