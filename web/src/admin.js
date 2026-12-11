@@ -241,12 +241,26 @@ export async function renderAdmin(ctx, tab = 'events') {
   if (tab === 'dupes') {
     const { data } = await sb.from('contacts').select('id,first_name,last_name,email,phone,label,photo_url,bio,auth_user_id,created_at,source').limit(3000)
     const { data: extra } = await sb.from('contact_emails').select('email,contact_id')
-    const norm = c => `${(c.first_name || '').trim().toLowerCase()} ${(c.last_name || '').trim().toLowerCase()}`.replace(/\s+/g, ' ')
-    const gm = new Map(); for (const c of data || []) { if (!c.first_name && !c.last_name) continue; const k = norm(c); (gm.get(k) || gm.set(k, []).get(k)).push(c) }
+    const clean = t => (t || '').toLowerCase().replace(/["“”'()]/g, ' ').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+    const toks = c => clean(`${c.first_name || ''} ${c.last_name || ''}`).split(' ').filter(Boolean)
+    const digits = c => (c.phone || '').replace(/\D/g, '').slice(-10)
+    const loc = c => (c.email || '').split('@')[0].toLowerCase()
+    const list = (data || []).filter(c => c.first_name || c.last_name)
+    const par = new Map(list.map(c => [c.id, c.id])); const find = x => { while (par.get(x) !== x) { par.set(x, par.get(par.get(x))); x = par.get(x) } return x }
+    const why = new Map()
+    const link = (a, b, r) => { const x = find(a.id), y = find(b.id); if (x !== y) par.set(x, y); const key = [a.id, b.id].sort().join('|'); why.set(key, [...(why.get(key) || []), r]) }
+    const phoneCount = {}; list.forEach(c => { const p = digits(c); if (p.length === 10) phoneCount[p] = (phoneCount[p] || 0) + 1 })
+    const idx = (fn, r, ok = () => true) => { const m = new Map(); for (const c of list) { const k = fn(c); if (!k || !ok(k)) continue; (m.get(k) || m.set(k, []).get(k)).push(c) } for (const v of m.values()) for (let a = 1; a < v.length; a++) link(v[0], v[a], r) }
+    idx(c => toks(c).join(' '), 'same name')
+    idx(c => { const t = toks(c); return t.length > 1 ? t[0] + '|' + t[t.length - 1] : '' }, 'same first and last name (nickname or middle name)')
+    idx(digits, 'same phone number', k => k.length === 10 && phoneCount[k] <= 2)
+    idx(c => { const t = toks(c); return t.length ? loc(c) + '|' + t[t.length - 1] : '' }, 'similar email and last name', k => k.split('|')[0].length >= 5)
+    const gm = new Map(); for (const c of list) { const r = find(c.id); (gm.get(r) || gm.set(r, []).get(r)).push(c) }
+    const reasonOf = v => { const rs = new Set(); for (let a = 0; a < v.length; a++) for (let b = a + 1; b < v.length; b++) (why.get([v[a].id, v[b].id].sort().join('|')) || []).forEach(r => rs.add(r)); return [...rs] }
     const skip = (() => { try { return JSON.parse(localStorage.getItem('dupSkip') || '[]') } catch { return [] } })()
-    const groups = [...gm.entries()].filter(([k, v]) => v.length > 1 && !skip.includes(k))
+    const groups = [...gm.entries()].map(([r, v]) => [v.map(c => c.id).sort().join(','), v]).filter(([k, v]) => v.length > 1 && !skip.includes(k))
     const fill = c => [c.photo_url ? 'photo' : '', c.bio ? 'bio' : '', c.phone ? 'phone' : ''].filter(Boolean).join(', ') || 'no extras'
-    const card = (k, v) => `<div class="card" data-g="${esc(k)}"><b>${esc(v[0].first_name)} ${esc(v[0].last_name)}</b> <span class="muted small">${v.length} profiles</span>${v.map((c, i) => `<label style="display:block;margin:10px 0 0;padding:10px;border:1px solid var(--line);border-radius:12px"><input type="radio" name="keep_${esc(k)}" value="${c.id}" ${i === 0 ? 'checked' : ''} style="width:auto"> <b>Keep this one</b><br><span class="small">${esc(c.email)}</span><br><span class="muted small">${esc(c.label)} · ${esc(fill(c))}${c.phone ? ' · ' + esc(c.phone) : ''}${c.auth_user_id ? ' · has signed in' : ''}${(extra || []).filter(x => x.contact_id === c.id).length ? ' · also: ' + esc((extra || []).filter(x => x.contact_id === c.id).map(x => x.email).join(', ')) : ''}</span></label>`).join('')}
+    const card = (k, v) => `<div class="card" data-g="${esc(k)}"><b>${esc(v[0].first_name)} ${esc(v[0].last_name)}</b> <span class="muted small">${v.length} profiles</span><br><span class="small" style="color:var(--red)">Matched on: ${esc(reasonOf(v).join(', ') || 'name')}</span>${v.map((c, i) => `<label style="display:block;margin:10px 0 0;padding:10px;border:1px solid var(--line);border-radius:12px"><input type="radio" name="keep_${esc(k)}" value="${c.id}" ${i === 0 ? 'checked' : ''} style="width:auto"> <b>Keep this one</b><br><span class="small">${esc(c.email)}</span><br><span class="muted small">${esc(c.label)} · ${esc(fill(c))}${c.phone ? ' · ' + esc(c.phone) : ''}${c.auth_user_id ? ' · has signed in' : ''}${(extra || []).filter(x => x.contact_id === c.id).length ? ' · also: ' + esc((extra || []).filter(x => x.contact_id === c.id).map(x => x.email).join(', ')) : ''}</span></label>`).join('')}
       <p style="margin:12px 0 0"><button type="button" data-merge="${esc(k)}">Merge into the one I picked</button> <button type="button" class="ghost" data-skip="${esc(k)}">Not the same person</button></p><p class="small" data-m="${esc(k)}"></p></div>`
     app.innerHTML = head + `<p class="muted">People who appear more than once under the same name. Pick the profile to keep and merge the rest into it. Everything they did (RSVPs, bookings, open houses, course progress) moves to the kept profile, blank details are filled in from the others, and every email on file can be used to sign in. This cannot be undone.</p><p><b>${groups.length}</b> possible duplicate${groups.length === 1 ? '' : 's'} found.</p>${groups.map(([k, v]) => card(k, v)).join('') || '<div class="card muted">No duplicates found.</div>'}`
     document.querySelectorAll('[data-skip]').forEach(b => b.onclick = () => { skip.push(b.dataset.skip); try { localStorage.setItem('dupSkip', JSON.stringify(skip)) } catch { /* private mode */ } b.closest('.card').remove() })
