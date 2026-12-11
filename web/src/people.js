@@ -1,6 +1,6 @@
 // Agent directory, "My Profile" (agents edit their own card), My Events and Settings.
 // Titles and certifications are set by the office only; the database enforces that too.
-const COLS = 'id,disc_profile,disc_report_url,first_name,last_name,email,phone,bio,photo_url,job_title,website,languages,specialties,designations,certifications,region,city,zip,linkedin,facebook,tiktok,instagram,youtube,show_in_directory,staff_group,staff_title'
+const COLS = 'id,disc_profile,disc_report_url,disc_d,disc_i,disc_s,disc_c,market_areas,first_name,last_name,email,phone,bio,photo_url,job_title,website,languages,specialties,designations,certifications,region,city,zip,linkedin,facebook,tiktok,instagram,youtube,show_in_directory,staff_group,staff_title'
 const uniq = a => [...new Set(a.filter(Boolean))].sort((x, y) => String(x).localeCompare(String(y)))
 const list = v => (v || [])
 const splitCsv = s => (s || '').split(',').map(x => x.trim()).filter(Boolean)
@@ -15,7 +15,7 @@ export async function renderAgents(c) {
   }
   const { data } = await sb.from('contacts').select(COLS).or('label.eq.active_agent,staff_group.not.is.null').order('last_name').limit(2000)
   const rows = (data || []).filter(a => a.show_in_directory !== false)
-  const F = [['zip', 'Zip code', uniq(rows.map(a => a.zip))], ['region', 'Region', uniq(rows.map(a => a.region))], ['city', 'City', uniq(rows.map(a => a.city))],
+  const F = [['zip', 'Zip code', uniq(rows.map(a => a.zip))], ['market_areas', 'Market area', uniq(rows.flatMap(a => list(a.market_areas)))], ['city', 'City', uniq(rows.map(a => a.city))],
     ['languages', 'Languages', uniq(rows.flatMap(a => list(a.languages)))], ['specialties', 'Specialties', uniq(rows.flatMap(a => list(a.specialties)))],
     ['certifications', 'Certifications', uniq(rows.flatMap(a => list(a.certifications)))], ['designations', 'Designations', uniq(rows.flatMap(a => list(a.designations)))]]
   const has = (a, k, v) => Array.isArray(a[k]) ? a[k].includes(v) : String(a[k] || '') === v
@@ -37,7 +37,7 @@ export async function renderAgents(c) {
     const tg = (arr, cls) => list(arr).slice(0, 6).map(x => `<span class="tag ${cls || ''}">${esc(x)}</span>`).join('')
     if (mobile) {
       document.getElementById('ppl').innerHTML = r.map(a => `<div class="prow" data-row="${a.id}" data-l="${esc((a.last_name || a.first_name || '#')[0].toUpperCase())}"><button type="button" class="prh" aria-expanded="false"><span class="pav" style="background:${col(a)}">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : esc(ini(a))}</span><span class="ptx"><b>${esc(a.first_name)} ${esc(a.last_name)}</b><small>${esc(ask(a))}</small></span><span class="pch">›</span></button>
-        <div class="pex" hidden>${a.staff_title || a.job_title ? `<p class="pttl">${esc(a.staff_title || a.job_title)}</p>` : ''}${a.bio ? `<p class="pbio">${esc(a.bio).replace(/\n/g, '<br>')}</p>` : ''}<div class="ptags">${tg(a.specialties)}${tg(a.designations, 'g')}${tg(a.languages, 'l')}</div>
+        <div class="pex" hidden>${a.staff_title || a.job_title ? `<p class="pttl">${esc(a.staff_title || a.job_title)}</p>` : ''}${a.bio ? `<p class="pbio">${esc(a.bio).replace(/\n/g, '<br>')}</p>` : ''}<div class="ptags">${tg(a.specialties)}${tg(a.market_areas, 'g')}${tg(a.designations, 'g')}${tg(a.languages, 'l')}</div>
         <div class="pact">${a.phone ? `<a class="pb" href="tel:${esc(a.phone)}">Call</a><a class="pb o" href="sms:${esc(a.phone)}">Text</a>` : ''}${/\.invalid$/.test(a.email) ? '' : `<a class="pb o" href="mailto:${esc(a.email)}">Email</a>`}<button type="button" class="pb o" data-full="${a.id}">Full profile</button></div></div></div>`).join('') || '<p class="muted">No one matches those filters.</p>'
       { const old = document.getElementById('azs'); if (old) old.remove(); const ls = [...new Set(r.map(a => (a.last_name || a.first_name || '#')[0].toUpperCase()))]; if (ls.length > 6) { const az = document.createElement('div'); az.id = 'azs'; az.className = 'azs'; az.innerHTML = ls.map(l => `<button type="button" data-az="${l}">${l}</button>`).join(''); document.body.appendChild(az); az.onclick = e => { const b = e.target.closest('[data-az]'); if (!b) return; const t = document.querySelector(`.prow[data-l="${b.dataset.az}"]`); if (t) { const y = t.getBoundingClientRect().top + scrollY - 140; scrollTo({ top: y, behavior: 'smooth' }) } } } }
       document.querySelectorAll('.prh').forEach(b => b.onclick = () => { const row = b.closest('.prow'); const ex = row.querySelector('.pex'); const o = ex.hidden; ex.hidden = !o; b.setAttribute('aria-expanded', o); row.classList.toggle('open', o); if (o) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) })
@@ -53,7 +53,7 @@ export async function renderAgents(c) {
     const tags = (t, arr) => list(arr).length ? `<p class="small" style="text-align:center"><b>${t}</b><br>${list(arr).map(x => `<span class="tag">${esc(x)}</span>`).join('')}</p>` : ''
     dlg.innerHTML = `<div class="pm"><button class="ibtn x ghost" id="cl" aria-label="Close" style="position:absolute">✕</button><div class="ph2">${pic(a)}</div><h2 style="display:block;margin:0">${esc(a.first_name)} ${esc(a.last_name)}</h2><p class="muted">${esc(a.staff_title || a.job_title || '')}${a.city ? ' · ' + esc(a.city) : ''}</p>
       <div class="pc" style="margin-bottom:14px">${a.phone ? `<a href="tel:${esc(a.phone)}">${ic('phone')}</a>` : ''}${/\.invalid$/.test(a.email) ? '' : `<a href="mailto:${esc(a.email)}">${ic('mail')}</a>`}</div>
-      ${a.bio ? `<p>${esc(a.bio).replace(/\n/g, '<br>')}</p>` : ''}${a.disc_profile ? `<p><span class="tag">DISC · ${esc(a.disc_profile)}</span>${a.disc_report_url ? ` <a href="${esc(safeUrl(a.disc_report_url))}" target="_blank" rel="noopener"><u>Full report</u></a>` : ''}</p>` : ''}${tags('Specialties', a.specialties)}${tags('Designations', a.designations)}${tags('Certifications', a.certifications)}${tags('Languages', a.languages)}
+      ${a.bio ? `<p>${esc(a.bio).replace(/\n/g, '<br>')}</p>` : ''}${a.disc_d != null || a.disc_i != null || a.disc_s != null || a.disc_c != null ? `<p><span class="tag">DISC${a.disc_profile ? ' · ' + esc(a.disc_profile) : ''}</span> <span class="muted small">${[['D', a.disc_d], ['I', a.disc_i], ['S', a.disc_s], ['C', a.disc_c]].filter(x => x[1] != null).map(x => x[0] + ' ' + x[1]).join(' · ')}</span></p>` : a.disc_profile ? `<p><span class="tag">DISC · ${esc(a.disc_profile)}</span></p>` : ''}${tags('Market areas I serve', a.market_areas)}${tags('Specialties', a.specialties)}${tags('Designations', a.designations)}${tags('Certifications', a.certifications)}${tags('Languages', a.languages)}
       <p class="small" style="text-align:center">${a.website ? `<a href="${esc(safeUrl(a.website))}" target="_blank" rel="noopener"><u>Website</u></a> ` : ''}${SOC.filter(([k]) => a[k]).map(([k, l]) => `<a href="${esc(safeUrl(a[k]))}" target="_blank" rel="noopener"><u>${l}</u></a>`).join(' · ')}</p></div>`
     sb.from('host_ratings').select('stars,comment,created_at').eq('host_contact_id', a.id).order('created_at', { ascending: false }).limit(20).then(({ data: hr }) => { if (!hr || !hr.length) return; const avg = (hr.reduce((t, x) => t + x.stars, 0) / hr.length).toFixed(1); const box = document.createElement('div'); box.className = 'small'; box.style.cssText = 'text-align:center;margin:8px 0'; box.innerHTML = `<b>Open house host rating</b><br><span style="color:#c68637;font-size:18px">${'★'.repeat(Math.round(avg))}${'☆'.repeat(5 - Math.round(avg))}</span> <b>${avg}</b> <span class="muted">(${hr.length} rating${hr.length === 1 ? '' : 's'})</span>${hr.filter(x => x.comment).slice(0, 3).map(x => `<br><i class="muted">“${esc(x.comment)}”</i>`).join('')}`; dlg.querySelector('.pm').appendChild(box) })
     dlg.showModal(); document.getElementById('cl').onclick = () => dlg.close()
@@ -76,6 +76,7 @@ export async function renderMe(c) {
   const { data: a } = await sb.from('contacts').select(COLS).eq('id', me.id).maybeSingle()
   const { data: pv } = await sb.from('contact_private').select('*').eq('contact_id', me.id).maybeSingle()
   const hist = await history(sb, me.id, esc)
+  const { data: mopts } = await sb.from('credential_options').select('name').eq('kind', 'market_area').order('name')
   const f = (k, l, ph = '') => `<div><label>${l}</label><input name="${k}" value="${esc(a[k] || '')}" placeholder="${esc(ph)}"></div>`
   const ar = (k, l, ph) => `<div><label>${l} <span class="muted small">(separate with commas)</span></label><input name="${k}" value="${esc(list(a[k]).join(', '))}" placeholder="${esc(ph || '')}"></div>`
   app.innerHTML = `<div class="ph"><div><h1>My Profile</h1><p class="sub">This is your card in the Agent Directory. Keep it current.</p></div><a class="btn ghost" href="#/agents">View directory</a></div>
@@ -84,9 +85,10 @@ export async function renderMe(c) {
         <div><label style="margin-top:0">Photo</label><input type="file" id="file" accept="image/*"><p class="muted small" style="margin:6px 0 0">A clear head-and-shoulders picture works best.</p></div></div>
       <label>Name</label><input value="${esc(a.first_name)} ${esc(a.last_name)}" disabled><p class="muted small">Your title: <b>${esc(a.job_title || 'none yet')}</b>${list(a.certifications).length ? ' · Certifications: <b>' + list(a.certifications).map(esc).join(', ') + '</b>' : ''}${list(a.designations).length ? ' · Designations: <b>' + list(a.designations).map(esc).join(', ') + '</b>' : ''}. The office assigns these. Ask the front desk to change them.</p>
       ${f('phone', 'Phone')}<label>About me</label><textarea name="bio" rows="5">${esc(a.bio || '')}</textarea>${f('website', 'Website', 'https://…')}
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px"><div><label>DISC profile</label><input name="disc_profile" value="${esc(a.disc_profile || '')}" placeholder="e.g. DI, S, CS" maxlength="20"></div>${f('disc_report_url', 'Link to your DISC report', 'https://…')}</div>
+      <label>My DISC scores <span class="muted small">(enter the number for each letter, 0 to 100)</span></label><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">${[['d', 'D'], ['i', 'I'], ['s', 'S'], ['c', 'C']].map(([k, l]) => `<div><label style="margin-top:0">${l}</label><input name="disc_${k}" type="number" min="0" max="100" inputmode="numeric" value="${a['disc_' + k] ?? ''}"></div>`).join('')}</div>
       ${ar('languages', 'Languages', 'English, Spanish')}${ar('specialties', 'Specialties', 'First-time buyers, luxury')}
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px">${f('region', 'Region')}${f('city', 'City')}${f('zip', 'Zip code')}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px">${f('city', 'City')}${f('zip', 'Zip code')}</div>
+      <label>Market areas I serve <span class="muted small">(pick all that apply)</span></label><div class="chips">${(mopts || []).map(o => `<label class="chip" style="margin:0"><input type="checkbox" name="ma" value="${esc(o.name)}" style="width:auto;padding:0" ${list(a.market_areas).includes(o.name) ? 'checked' : ''}> ${esc(o.name)}</label>`).join('') || '<span class="muted small">No areas have been added yet.</span>'}</div>
       ${SOC.map(([k, l]) => f(k, l + ' link', 'https://…')).join('')}
       <label><input type="checkbox" name="show" style="width:auto" ${a.show_in_directory === false ? '' : 'checked'}> Show my card in the Agent Directory</label>
       ${privateHtml(pv, esc)}
@@ -105,7 +107,9 @@ export async function renderMe(c) {
   }
   document.getElementById('f').onsubmit = async ev => {
     ev.preventDefault(); const v = Object.fromEntries(new FormData(ev.target)); const url = s => { s = (s || '').trim(); return !s ? null : /^https?:\/\//i.test(s) ? s : 'https://' + s }
-    const row = { disc_profile: (v.disc_profile || '').trim().toUpperCase() || null, disc_report_url: url(v.disc_report_url), phone: v.phone || null, bio: v.bio || null, website: url(v.website), languages: splitCsv(v.languages), specialties: splitCsv(v.specialties), region: v.region || null, city: v.city || null, zip: v.zip || null, show_in_directory: !!v.show }
+    const sc = k => { const x = parseInt(v['disc_' + k], 10); return Number.isFinite(x) ? Math.max(0, Math.min(100, x)) : null }
+    const ds = { d: sc('d'), i: sc('i'), s: sc('s'), c: sc('c') }; const mx = Math.max(...Object.values(ds).map(x => x ?? -1)); const prof = mx < 0 ? null : ['d', 'i', 's', 'c'].filter(k => ds[k] != null && ds[k] >= mx - 5).join('').toUpperCase()
+    const row = { disc_profile: prof, disc_d: ds.d, disc_i: ds.i, disc_s: ds.s, disc_c: ds.c, market_areas: new FormData(ev.target).getAll('ma'), phone: v.phone || null, bio: v.bio || null, website: url(v.website), languages: splitCsv(v.languages), specialties: splitCsv(v.specialties), city: v.city || null, zip: v.zip || null, show_in_directory: !!v.show }
     SOC.forEach(([k]) => { row[k] = url(v[k]) })
     const { error } = await sb.from('contacts').update(row).eq('id', me.id); if (error) return msg(error.message, 1)
     const r2 = await savePrivate(sb, me.id, ev.target); r2.error ? msg(r2.error.message, 1) : msg('Saved. Your card is up to date.')
