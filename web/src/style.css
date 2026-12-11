@@ -182,3 +182,8 @@ button.ev,button.vcard{color:var(--ink);font-weight:inherit;padding:0;border-rad
 .grow .gt{flex:none;width:64px;font-weight:650;font-size:14px}.grow small{display:block;color:var(--mut);font-weight:400;font-size:12.5px}.grow .gm{flex:1;min-width:0}.grow .gm b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .grow .tag{flex:none;font-size:11px;font-weight:700;border-radius:99px;padding:3px 9px;background:#e6f4ec;color:#2f7a52}.grow .tag.need{background:#fdecee;color:var(--red)}
 @media(max-width:860px){.glances{grid-template-columns:1fr}}
+
+.starbar{margin:0 0 22px}.gold{color:#c9a45c}.starhint{margin:-14px 4px 22px}
+.hero.compact{margin-bottom:26px}.hero.compact .now{padding:20px 22px}.hero.compact .now h2{font-size:21px;margin:10px 0 4px}.hero.compact .now .meta{font-size:14px}.hero.compact .now .btn{padding:9px 16px;margin:14px 0 2px}
+.seeall{font-size:13.5px;font-weight:600;color:var(--red);text-decoration:none}.seeall:hover{text-decoration:underline}
+.grow .gt{width:84px;line-height:1.25}.grow .gt small{font-weight:400}

@@ -220,10 +220,11 @@ async function todayStrip(hero) {
   const seen = new Set(); const items = []
   for (const x of [...(ev.data || []).map(e => ({ ...e, href: '#/event/' + e.slug })), ...(cal.data || []).map(c => (/^private event/i.test(c.title) ? { ...c, title: 'Private event (room reserved)' } : c))]) { if (!x.href && (ev.data || []).some(e => new Date(e.starts_at).getTime() === new Date(x.starts_at).getTime() && (e.location || '') === (x.location || ''))) continue; const k = x.title.toLowerCase().slice(0, 18) + new Date(x.starts_at).getTime(); if (seen.has(k)) continue; seen.add(k); items.push(x) }
   items.sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
+  { const keep = items.filter(x => new Date(x.ends_at) > Date.now()); const more = keep.length - 4; items.length = 0; items.push(...keep.slice(0, 4)); items.more = more }
   if (!items.length) return hero ? '<div class="today"><p class="muted" style="padding:14px 0">Nothing else on the calendar today.</p></div>' : ''
   const now = Date.now()
   return `<div class="today"><div class="lbl2" style="margin-left:0">Today in the office</div>${items.map(x => { const live = new Date(x.starts_at) <= now && new Date(x.ends_at) > now, done = new Date(x.ends_at) <= now
-    return `<div class="trow ${done ? 'done' : ''}"><time>${fTime(x.starts_at)}</time><div><b>${x.href ? `<a href="${esc(x.href)}">${esc(x.title)}</a>` : esc(x.title)}</b>${live ? ' <span class="pill">Now</span>' : ''}<br><span class="muted small">${esc(x.location || '')}</span></div></div>` }).join('')}</div>`
+    return `<div class="trow ${done ? 'done' : ''}"><time>${fTime(x.starts_at)}</time><div><b>${x.href ? `<a href="${esc(x.href)}">${esc(x.title)}</a>` : esc(x.title)}</b>${live ? ' <span class="pill">Now</span>' : ''}<br><span class="muted small">${esc(x.location || '')}</span></div></div>` }).join('')}<p style="margin:8px 0 10px"><a href="#/calendar" class="seeall">${items.more > 0 ? `+${items.more} more today · ` : ''}Open the calendar</a></p></div>`
 }
 
 
@@ -279,16 +280,17 @@ const routes = {
     const open = me || PREVIEW
     const glance = open ? await glances() : ''
     const p = pinsGet(); const vis = tilesGet()
-    const shown = TILES.filter(t => tileEdit || vis.includes(t[0]) || p.includes(t[0]))
-    const sorted = [...shown.filter(t => p.includes(t[0])), ...shown.filter(t => !p.includes(t[0]))]
+    const starred = TILES.filter(t => p.includes(t[0]))
+    const shown = TILES.filter(t => tileEdit ? true : (vis.includes(t[0]) && !p.includes(t[0])))
     const editTile = ([t, h, i]) => `<div class="tilewrap"><button type="button" class="tile tsel ${vis.includes(t) ? 'on' : ''}" data-vis="${esc(t)}" aria-pressed="${vis.includes(t)}">${ic(i)}<span>${t}</span><b class="chk">${vis.includes(t) ? '✓' : ''}</b></button></div>`
     app.innerHTML = `<div class="hello"><div class="date">${d(new Date(), { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>${greet()}${me?.first_name ? ', ' + esc(me.first_name) : ''}!</h1></div>
-      ${me && !welcomed() ? `<div class="card welcome"><b>Welcome to Agents Only.</b> Three quick things to try:<ol><li><b>Search</b> for anything with the bar below or press <b>/</b>.</li><li>Open <b>Calendar</b> to see classes and book a room.</li><li>Tap <b>Customize</b> to pick the shortcuts you use.</li></ol><button type="button" id="wdone">Got it</button></div>` : ''}
+      ${me && !welcomed() ? `<div class="card welcome"><b>Welcome to Agents Only.</b> Three quick things to try:<ol><li><b>Search</b> for anything with the bar below or press <b>/</b>.</li><li>Tap the <b>★</b> on a shortcut to pin it right under the search bar.</li><li>Tap <b>Customize</b> to pick the shortcuts you use.</li></ol><button type="button" id="wdone">Got it</button></div>` : ''}
       ${open ? `<button type="button" class="search fakesearch" id="gsopen">${ic('search')}<span>Search events, documents, agents, forms and links…</span><kbd>/</kbd></button>` : ''}
       ${open ? (me ? '' : '<div class="card"><b>Preview.</b> This is a look at the new agent hub. Real sign-in and personal data are switched on later.</div>') : '<div class="card"><b>Agents:</b> <a href="#/login"><u>sign in</u></a> to open the whole hub. Events below are open to everyone.</div>'}
-      <div class="hero">${card}${open ? await todayStrip(true) : '<div></div>'}</div>
+      ${open && !tileEdit ? (starred.length ? `<div class="starbar"><div class="lbl2" style="margin-left:0"><span class="gold">★</span> Your starred</div><div class="tiles">${starred.map(t => tileHtml(t, true)).join('')}</div></div>` : '<p class="muted small starhint">Tap the ★ on any shortcut to pin it here, right under the search bar.</p>') : ''}
+      ${open ? `<h2>${tileEdit ? 'Choose your shortcuts' : 'Shortcuts'} <button type="button" class="linkbtn" id="tcust">${tileEdit ? 'Done' : 'Customize'}</button></h2>${tileEdit ? '<p class="muted small" style="margin:-6px 0 12px">Tap a shortcut to show or hide it. Pin favorites with the ★ on the home page.</p>' : ''}<div class="tiles" style="margin-bottom:26px">${shown.map(t => tileEdit ? editTile(t) : tileHtml(t, false)).join('')}</div>` : ''}
       ${glance}
-      ${open ? `<h2>${tileEdit ? 'Choose your shortcuts' : 'Your shortcuts'} <button type="button" class="linkbtn" id="tcust">${tileEdit ? 'Done' : 'Customize'}</button></h2>${tileEdit ? '<p class="muted small" style="margin:-6px 0 12px">Tap a shortcut to show or hide it. Star one on the home page to keep it first.</p>' : ''}<div class="tiles" style="margin-bottom:26px">${sorted.map(t => tileEdit ? editTile(t) : tileHtml(t, p.includes(t[0]))).join('')}</div>` : ''}
+      <div class="hero compact">${card}${open ? await todayStrip(true) : '<div></div>'}</div>
       ${feat.length ? `<h2>Upcoming events <a href="#/events">See all</a></h2><div class="evcards">${feat.map(evCard).join('')}</div>` : ''}
 `
     wireHub()
