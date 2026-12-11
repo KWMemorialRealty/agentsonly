@@ -289,3 +289,4 @@ h2.sh{justify-content:flex-start;text-align:left}h2.sh .linkbtn{margin-left:4px;
 
 .starwide:empty{display:none}.starwide .starbar{margin:0 0 20px}.starwide .starhint{margin:0 4px 16px}
 @media(max-width:999px){.dash .drest>*{order:4}.dash .drest>.mineW{order:2}.dash .dcal>*{order:3}.dash .dcal>.hero{order:1}}
+button.grow{background:none;border:0;border-top:1px solid var(--line);font:inherit;color:var(--ink);cursor:pointer;border-radius:0}button.grow:first-of-type{border-top:1px solid var(--line)}
