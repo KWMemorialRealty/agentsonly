@@ -719,8 +719,9 @@ const routes = {
     if (topics.length || kws.length) { const flt = [...topics.map(t => `category.eq."${t.replace(/"/g, '')}"`), ...kws.map(k => `title.ilike.*${k}*`)].join(','); const { data: vv } = await sb.from('training_videos').select('title,description,youtube_id,youtube_url,thumbnail_url,category,published_at').eq('active', true).or(flt).order('published_at', { ascending: false }).limit(12); vids = vv || [] }
     const ekw = (dp.event_keywords || []).map(k => k.replace(/[,()*]/g, ' ').trim()).filter(Boolean)
     let devs = []
-    if (ekw.length) { const { data: ee } = await sb.from('calendar_events').select('google_event_id,title,description,starts_at,ends_at,location,url').gte('ends_at', new Date().toISOString()).or(ekw.map(k => `title.ilike.*${k}*`).join(',')).order('starts_at').limit(150)
-      const seen = new Set(); devs = (ee || []).filter(e => { const k = e.title.trim().toLowerCase(); if (seen.has(k) || /^private event/i.test(e.title)) return false; seen.add(k); return true }).slice(0, 8).map(e => ({ ...e, src: 'Calendar', kind: 'Event', href: e.url })) }
+    const etl = (dp.event_titles || []).filter(Boolean)
+    if (ekw.length || etl.length) { const { data: ee } = await sb.from('calendar_events').select('google_event_id,title,description,starts_at,ends_at,location,url').gte('ends_at', new Date().toISOString()).or([...ekw.map(k => `title.ilike.*${k}*`), ...etl.map(t => `title.eq."${t.replace(/"/g, '')}"`)].join(',')).order('starts_at').limit(150)
+      const seen = new Set(); devs = (ee || []).filter(e => { const k = e.title.trim().toLowerCase(); if (seen.has(k) || /^private event/i.test(e.title)) return false; seen.add(k); return true }).slice(0, 12).map(e => ({ ...e, src: 'Calendar', kind: 'Event', href: e.url })) }
     const wallSecs = [...(cats || [])].sort((x, y) => dp.wall_categories.indexOf(x.name) - dp.wall_categories.indexOf(y.name)).map(c => ({ c, ls: (links || []).filter(l => l.category_id === c.id) })).filter(x => x.ls.length)
     app.innerHTML = `<div class="ph"><div><h1>${esc(dp.name)}</h1>${dp.blurb ? `<p class="sub">${esc(dp.blurb)}</p>` : ''}</div></div>
       ${slug === 'accounting' && me && (await sb.rpc('can_view_cards')).data ? '<p><a class="btn" href="#/cards">Open the card forms inbox</a></p>' : ''}
