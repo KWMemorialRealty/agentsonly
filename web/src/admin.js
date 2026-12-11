@@ -170,8 +170,18 @@ export async function renderAdmin(ctx, tab = 'events') {
   if (tab === 'rooms') {
     const { data } = await sb.from('rooms').select('*').order('name')
     app.innerHTML = head + `<form class="card" id="f"><h3 style="margin-top:0">Add a bookable room</h3><label>Room name</label><input name="name" required><label>Photo link</label><input name="image_url" placeholder="https://…"><label>Default booking length (minutes)</label><input type="number" name="mins" value="60" min="15" step="15"><label>Notes</label><input name="notes"><p><button>Add room</button></p><p id="msg"></p></form>
-      <h2>Rooms</h2>${(data || []).map(r => `<div class="tl"><time>${r.default_minutes} min</time><div><b>${esc(r.name)}</b> ${r.active ? '' : '<span class="tag">hidden</span>'}<br><button class="ghost" data-tog="${r.id}" data-on="${r.active}">${r.active ? 'Hide' : 'Show'}</button></div></div>`).join('') || '<p class="muted">No rooms yet.</p>'}`
+      <h2>Rooms</h2>${(data || []).map(r => `<div class="tl"><time>${r.default_minutes} min</time><div><b>${esc(r.name)}</b> ${r.active ? '' : '<span class="tag">hidden</span>'}<br><button class="ghost" data-tog="${r.id}" data-on="${r.active}">${r.active ? 'Hide' : 'Show'}</button> <button class="ghost" data-ipad="${r.id}">iPad link</button><div id="ip_${r.id}" class="small" style="margin-top:8px"></div></div></div>`).join('') || '<p class="muted">No rooms yet.</p>'}`
     document.getElementById('f').onsubmit = async ev => { ev.preventDefault(); const f = fv(ev.target); const { error } = await sb.from('rooms').insert({ name: f.name, image_url: f.image_url || null, default_minutes: +f.mins || 60, notes: f.notes || null, active: true }); error ? msg(error.message, 1) : renderAdmin(ctx, 'rooms') }
+    document.querySelectorAll('[data-ipad]').forEach(b => b.onclick = async () => {
+      const id = b.dataset.ipad, box = document.getElementById('ip_' + id)
+      const mk = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('')
+      const show = tk => { const u = `${location.origin}/#/room/${tk}`; box.innerHTML = `<p style="margin:0 0 6px">Open this address on the room's iPad (Safari, then Share, Add to Home Screen). Anyone with the link can use that room's screen, so keep it on the iPad only.</p><input readonly value="${esc(u)}" style="width:100%" onclick="this.select()"><p style="margin:6px 0 0"><button class="ghost" data-cp>Copy link</button> <a class="btn ghost" href="${esc(u)}" target="_blank" rel="noopener">Preview</a> <button class="ghost" data-nw>Make a new link</button></p>`
+        box.querySelector('[data-cp]').onclick = async e => { try { await navigator.clipboard.writeText(u); e.target.textContent = 'Copied' } catch { box.querySelector('input').select() } }
+        box.querySelector('[data-nw]').onclick = async () => { if (!confirm('The old link stops working. Continue?')) return; const n = mk(); const { error } = await sb.from('room_display_tokens').update({ token: n }).eq('room_id', id); error ? msg(error.message, 1) : show(n) } }
+      const { data: ex } = await sb.from('room_display_tokens').select('token').eq('room_id', id).maybeSingle()
+      if (ex) return show(ex.token)
+      const n = mk(); const { error } = await sb.from('room_display_tokens').insert({ room_id: id, token: n }); error ? msg(error.message, 1) : show(n)
+    })
     document.querySelectorAll('[data-tog]').forEach(b => b.onclick = async () => { await sb.from('rooms').update({ active: b.dataset.on !== 'true' }).eq('id', b.dataset.tog); renderAdmin(ctx, 'rooms') })
   }
 
