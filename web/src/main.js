@@ -103,7 +103,7 @@ async function refresh() {
   document.getElementById('moretab')?.addEventListener('click', e => { e.preventDefault(); drawer.classList.add('open') })
   document.getElementById('out')?.addEventListener('click', async e => { e.preventDefault(); await sb.auth.signOut(); location.hash = '#/' })
   document.getElementById('sbtn')?.addEventListener('click', openSearch)
-  if (me) sb.rpc('is_admin').then(({ data: ok }) => { if (ok && !document.querySelector('#menu a[href="#/admin"]')) document.getElementById('menu').insertAdjacentHTML('beforeend', '<div class="mi"><a href="#/admin">Admin</a></div>') })
+  if (me) sb.rpc('is_admin').then(({ data: ok }) => { if (ok && !document.querySelector('#menu a[href="#/admin"]')) document.getElementById('menu').insertAdjacentHTML('beforeend', '<div class="mi"><a href="#/admin">Admin</a></div>'); const dd = document.querySelector('.acct .dd'); if (dd && !dd.querySelector('a[href="#/admin"]')) dd.insertAdjacentHTML('afterbegin', '<a href="#/admin">Admin<small>Manage the site</small></a>') })
 }
 const drawer = document.getElementById('drawer')
 document.getElementById('burger').onclick = () => drawer.classList.add('open')

@@ -198,8 +198,8 @@ button.ev,button.vcard{color:var(--ink);font-weight:inherit;padding:0;border-rad
 .hero.compact{gap:12px}.hero.compact .now{padding:14px 18px;border-radius:18px}.hero.compact .now h2{font-size:18px;margin:8px 0 2px}.hero.compact .now .meta{font-size:13px}.hero.compact .now .btn{display:none}.hero.compact .now hr,.hero.compact .now .lbl{display:none}
 .hero.compact .today{border-radius:18px;padding:6px 16px}.hero.compact .trow{padding:7px 0}.hero.compact .trow .muted{display:none}.hero.compact .trow b{font-weight:600;font-size:14.5px}
 
-.dash{display:grid;grid-template-columns:1fr;gap:0}
-@media(min-width:1000px){.dash{grid-template-columns:1.25fr 1fr;gap:26px;align-items:start}.dash .hero.compact{grid-template-columns:1fr}.dash .glances{grid-template-columns:1fr}.dash .evcards{grid-template-columns:repeat(2,1fr)}}
+.dash{display:grid;grid-template-columns:minmax(0,1fr);gap:0}.dcol{min-width:0}.dash .evcards{grid-template-columns:minmax(0,1fr)}@media(min-width:620px){.dash .evcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1000px){.dash{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:26px;align-items:start}.dash .hero.compact{grid-template-columns:1fr}.dash .glances{grid-template-columns:1fr}.dash .evcards{grid-template-columns:repeat(2,1fr)}}
 .dash .hero.compact{margin-bottom:22px}
 .sh{display:flex;align-items:center;gap:9px}
 .sic{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:9px;flex:none}.sic svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8}
