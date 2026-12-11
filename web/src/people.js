@@ -33,12 +33,13 @@ export async function renderAgents(c) {
     const mobile = window.matchMedia('(max-width:700px)').matches
     const COL = ['#c8102e', '#2f3a55', '#9a7a2e', '#6b4a9a', '#2f7a52', '#b8631c']
     const col = a => COL[(a.last_name || a.first_name || '?').charCodeAt(0) % COL.length]
-    const ask = a => { const sp = list(a.specialties).slice(0, 3); return a.staff_group || !sp.length ? (a.staff_title || a.job_title || 'KW Memorial') : 'Ask me about ' + sp.join(', ') }
+    const ask = a => { const t = a.staff_title || a.job_title || 'Agent'; const sp = a.staff_group ? [] : list(a.specialties).slice(0, 2); return sp.length ? t + ' · ' + sp.join(', ') : t }
     const tg = (arr, cls) => list(arr).slice(0, 6).map(x => `<span class="tag ${cls || ''}">${esc(x)}</span>`).join('')
     if (mobile) {
-      document.getElementById('ppl').innerHTML = r.map(a => `<div class="prow" data-row="${a.id}"><button type="button" class="prh" aria-expanded="false"><span class="pav" style="background:${col(a)}">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : esc(ini(a))}</span><span class="ptx"><b>${esc(a.first_name)} ${esc(a.last_name)}</b><small>${esc(ask(a))}</small></span><span class="pch">›</span></button>
+      document.getElementById('ppl').innerHTML = r.map(a => `<div class="prow" data-row="${a.id}" data-l="${esc((a.last_name || a.first_name || '#')[0].toUpperCase())}"><button type="button" class="prh" aria-expanded="false"><span class="pav" style="background:${col(a)}">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : esc(ini(a))}</span><span class="ptx"><b>${esc(a.first_name)} ${esc(a.last_name)}</b><small>${esc(ask(a))}</small></span><span class="pch">›</span></button>
         <div class="pex" hidden>${a.staff_title || a.job_title ? `<p class="pttl">${esc(a.staff_title || a.job_title)}</p>` : ''}${a.bio ? `<p class="pbio">${esc(a.bio).replace(/\n/g, '<br>')}</p>` : ''}<div class="ptags">${tg(a.specialties)}${tg(a.designations, 'g')}${tg(a.languages, 'l')}</div>
         <div class="pact">${a.phone ? `<a class="pb" href="tel:${esc(a.phone)}">Call</a><a class="pb o" href="sms:${esc(a.phone)}">Text</a>` : ''}${/\.invalid$/.test(a.email) ? '' : `<a class="pb o" href="mailto:${esc(a.email)}">Email</a>`}<button type="button" class="pb o" data-full="${a.id}">Full profile</button></div></div></div>`).join('') || '<p class="muted">No one matches those filters.</p>'
+      { const old = document.getElementById('azs'); if (old) old.remove(); const ls = [...new Set(r.map(a => (a.last_name || a.first_name || '#')[0].toUpperCase()))]; if (ls.length > 6) { const az = document.createElement('div'); az.id = 'azs'; az.className = 'azs'; az.innerHTML = ls.map(l => `<button type="button" data-az="${l}">${l}</button>`).join(''); document.body.appendChild(az); az.onclick = e => { const b = e.target.closest('[data-az]'); if (!b) return; const t = document.querySelector(`.prow[data-l="${b.dataset.az}"]`); if (t) { const y = t.getBoundingClientRect().top + scrollY - 140; scrollTo({ top: y, behavior: 'smooth' }) } } } }
       document.querySelectorAll('.prh').forEach(b => b.onclick = () => { const row = b.closest('.prow'); const ex = row.querySelector('.pex'); const o = ex.hidden; ex.hidden = !o; b.setAttribute('aria-expanded', o); row.classList.toggle('open', o); if (o) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) })
       document.querySelectorAll('[data-full]').forEach(b => b.onclick = () => open(rows.find(x => x.id === b.dataset.full)))
       return
@@ -62,6 +63,7 @@ export async function renderAgents(c) {
   document.getElementById('ftog').onclick = () => { const m = document.getElementById('fmore'); const o = m.classList.toggle('open'); document.getElementById('ftog').setAttribute('aria-expanded', o) }
   document.getElementById('q').oninput = draw; document.getElementById('grp').onchange = draw; F.forEach(([k]) => document.getElementById('f_' + k).onchange = draw)
   document.getElementById('clr').onclick = () => { document.getElementById('q').value = ''; document.getElementById('grp').value = ''; F.forEach(([k]) => { document.getElementById('f_' + k).value = '' }); draw() }
+  window.addEventListener('hashchange', () => document.getElementById('azs')?.remove(), { once: true })
   draw()
 }
 
