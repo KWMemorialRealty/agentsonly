@@ -47,12 +47,19 @@ const ic = k => `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin
 const KWLOGOS = '#/documents'
 // One menu drives the desktop dropdowns, the phone drawer and the page links. [label, href, sub-label?]
 const MENU = [
-  ['Calendar', null, [['Calendar', '#/calendar', 'List, month and print'], ['Events', '#/events', 'Register for classes and events'], ['Reserve a room', '#/reserve']]],
-  ['Learn', null, [['Courses', '#/courses'], ['Training Videos', '#/videos'], ['Road Map', '#/page/roadmap'], ['Culture', '#/page/culture']]],
+  ['Departments', null, [
+    ['All departments', '#/dept', 'Who to ask and everything each offers'], ['Accounting', '#/dept/accounting'], ['Agent Success', '#/dept/agent-success'], ['Luxury', '#/dept/luxury'],
+    ['Marketing, Events & Operations', '#/dept/marketing'], ['Risk & Compliance', '#/dept/compliance'], ['Technology', '#/dept/technology'], ['Preferred Partners', '#/partners', 'Lenders, title, inspectors and more']]],
+  ['Calendar', null, [['Calendar', '#/calendar', 'List, month and print'], ['Events', '#/events', 'Register for classes and events']]],
+  ['Reserve', '#/reserve', null],
   ['Documents', '#/documents', null],
-  ['Agents', '#/agents', null],
-  ['Listings', null, [['Open House Exchange', '#/openhouses'], ['Exclusives', '#/offmarket', 'Off-market listings'], ['Listing Tools', '#/page/listing-tools'], ['Exclusive Resources', '#/page/exclusive-resources'], ['3D Tours (Matterport)', '#/page/matterport'], ['Marketing + Branding', '#/page/marketing-services']]],
-  ['Help & resources', '#/help', null],
+  ['Directory', '#/agents', null],
+  ['Office Information', null, [
+    ['Office Information', '#/page/office'], ['Brokerage Information', '#/page/brokerage'], ['Leadership', '#/page/leadership'], ['Agent Leadership Council', '#/page/alc'],
+    ['Culture', '#/page/culture'], ['KW MAC', '#/page/kwmac'], ['MVVBP', '#/page/mvvbp'], ['KW Logos', KWLOGOS]]],
+  ['Help & resources', null, [
+    ['All help & resources', '#/help', 'Everything, by what you need to do'], ['Open House Exchange', '#/openhouses'], ['Exclusives', '#/offmarket', 'Off-market listings'], ['Courses', '#/courses'], ['Training Videos', '#/videos'],
+    ['Listing Tools', '#/page/listing-tools'], ['Exclusive Resources', '#/page/exclusive-resources'], ['Resource Page', '#/wall'], ['Safety', '#/page/safety'], ['Contract Hotline', 'tel:+12814080214', '281-408-0214'], ['Canva', 'https://canva.kw.com'], ['Road Map', '#/page/roadmap']]],
   ['Command', 'https://agent.kw.com', null],
 ]
 const PAGES = { leadership: 'Leadership', culture: 'Culture', kwmac: 'KW MAC', mvvbp: 'MVVBP', roadmap: 'Road Map', 'exclusive-resources': 'Exclusive Resources', 'listing-tools': 'Listing Tools', matterport: '3D Tours', 'marketing-services': 'Marketing + Branding', safety: 'Safety', alc: 'Agent Leadership Council', brokerage: 'Brokerage Information', documents: 'Documents', office: 'Office Information' }
@@ -60,10 +67,10 @@ const isExt = h => /^(https?:|tel:|mailto:)/i.test(h)
 const lk = (t, h, sub) => `<a href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="_blank" rel="noopener"' : ''}>${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</a>`
 
 const TILES = [
-  ['Calendar', '#/calendar', 'calendar'], ['Reserve', '#/reserve', 'reserve'], ['Agents', '#/agents', 'agents'], ['Documents', '#/documents', 'doc'],
-  ['Open Houses', '#/openhouses', 'oh'], ['Exclusives', '#/offmarket', 'exclusives'], ['Courses', '#/courses', 'school'], ['Help & resources', '#/help', 'help'],
+  ['Calendar', '#/calendar', 'calendar'], ['Reserve', '#/reserve', 'reserve'], ['Directory', '#/agents', 'agents'], ['Documents', '#/documents', 'doc'],
+  ['Departments', '#/dept', 'office'], ['Office Information', '#/page/office', 'resources'], ['Open Houses', '#/openhouses', 'oh'], ['Exclusives', '#/offmarket', 'exclusives'], ['Courses', '#/courses', 'school'], ['Help & resources', '#/help', 'help'],
   ['Events', '#/events', 'events'], ['Command', 'https://agent.kw.com', 'command'], ['Preferred Partners', '#/partners', 'handshake'], ['Training Videos', '#/videos', 'play'],
-  ['Get Paid', '#/dept/accounting', 'pay'], ['Compliance', '#/dept/compliance', 'shield'], ['Tech Help', '#/dept/technology', 'tech'], ['Office', '#/page/office', 'office'],
+  ['Get Paid', '#/dept/accounting', 'pay'], ['Compliance', '#/dept/compliance', 'shield'], ['Tech Help', '#/dept/technology', 'tech'],
   ['Resources', '#/wall', 'resources'], ['Community', '#/wall/Community and social', 'group'],
 ]
 
@@ -118,8 +125,8 @@ async function upcoming(limit = 40) {
   return { ev: ev || [], cal: tidy }
 }
 
-const DEFAULT_TILES = ['Calendar', 'Reserve', 'Agents', 'Documents', 'Open Houses', 'Exclusives', 'Courses', 'Help & resources']
-const tilesGet = () => { try { const v = JSON.parse(localStorage.getItem('tiles') || 'null'); return Array.isArray(v) ? v : DEFAULT_TILES } catch { return DEFAULT_TILES } }
+const DEFAULT_TILES = ['Calendar', 'Reserve', 'Directory', 'Documents', 'Departments', 'Office Information', 'Open Houses', 'Exclusives', 'Courses', 'Help & resources']
+const tilesGet = () => { try { const v = JSON.parse(localStorage.getItem('tiles') || 'null'); return Array.isArray(v) ? v.map(x => x === 'Agents' ? 'Directory' : x === 'Office' ? 'Office Information' : x) : DEFAULT_TILES } catch { return DEFAULT_TILES } }
 const tilesSet = a => { try { localStorage.setItem('tiles', JSON.stringify(a)) } catch { /* private mode */ } }
 let tileEdit = false
 const welcomed = () => { try { return localStorage.getItem('welcomed') === '1' } catch { return true } }
