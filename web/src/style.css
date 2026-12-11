@@ -209,4 +209,4 @@ h2.sh a{margin-left:auto}.glance h3 .sh{gap:9px}.lbl2.sh{font-size:11px}
 .mi>a,.mi>button{white-space:nowrap;letter-spacing:.04em;padding:10px 9px}
 .menu{min-width:0}.tools{flex:none}
 @media(min-width:861px){#sbtn{width:210px;flex:none}#sbtn .sl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
-@media(min-width:861px) and (max-width:1180px){#sbtn{width:42px;padding:0}#sbtn .sl,#sbtn .sk{display:none}}
+@media(min-width:861px) and (max-width:1480px){#sbtn{width:42px;padding:0;justify-content:center}#sbtn .sl,#sbtn .sk{display:none}.mi>a,.mi>button{padding:10px 7px;letter-spacing:.02em;font-size:12.5px}.top .in{gap:10px}}
