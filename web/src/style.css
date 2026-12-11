@@ -232,7 +232,7 @@ h2.sh a{margin-left:auto}.glance h3 .sh{gap:9px}.lbl2.sh{font-size:11px}
 .annc .btn{padding:8px 14px;font-size:14px;flex:none}.annc .x{background:none;color:var(--mut);padding:4px 8px;font-size:15px;border-radius:8px;flex:none}.annc .x:hover{background:var(--hl);color:var(--ink)}
 .annadd{font-size:13px;font-weight:600;color:var(--red);text-decoration:none}.annadd:hover{text-decoration:underline}
 .qb form{margin:0}.qbrow{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px;margin-bottom:10px}.qbrow label{font-size:12px;font-weight:600;color:var(--mut)}.qbrow select{margin-top:4px;padding:10px 8px;font-size:14px}
-@media(max-width:560px){.qbrow{grid-template-columns:1fr 1fr}.qbrow label:first-child{grid-column:1/-1}.annc{flex-wrap:wrap}}
+@media(max-width:560px){.qbrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.qbrow label:first-child{grid-column:1/-1}.annc{flex-wrap:wrap}}
 
 .attend{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}.attend .ok{font-weight:650}
 .annpop{max-width:460px;border-radius:22px;padding:0}.annpopin{padding:26px}
@@ -246,3 +246,5 @@ h2.sh a{margin-left:auto}.glance h3 .sh{gap:9px}.lbl2.sh{font-size:11px}
 .bc:hover{background:var(--hl);color:var(--ink)}.bc.sel{outline:2px solid #9a9aa3}.bc.tod .bn{background:var(--red);color:#fff;border-radius:99px;padding:0 7px}
 .bn{font-weight:700;font-size:13px;align-self:flex-start}.bch{border-left:3px solid;padding-left:5px;background:#f7f6f3;border-radius:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.5}.bmore{color:var(--mut);font-size:11.5px}
 @media(max-width:700px){.bc{min-height:64px;padding:4px}.bch{font-size:10px;padding-left:3px}}
+
+.glance,.qb,.qbrow>*{min-width:0;max-width:100%}.qbrow select{width:100%;min-width:0}
