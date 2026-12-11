@@ -22,9 +22,10 @@ export async function renderAgents(c) {
   const ini = a => ((a.first_name || '?')[0] + (a.last_name || '')[0]).toUpperCase()
   const pic = a => a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : esc(ini(a))
   app.innerHTML = `<div class="ph"><div><h1>KW Memorial Directory</h1><p class="sub" id="n"></p></div></div>
-    <div class="filters"><div><label for="grp">Show</label><select id="grp"><option value="">Everyone</option><option value="agents">Agents</option><option value="staff">Leadership &amp; staff</option></select></div><div><label for="q">Name</label><input id="q" type="search" placeholder="Search by name"></div>${F.map(([k, l, v]) => `<div><label for="f_${k}">${l}</label><select id="f_${k}"><option value="">All</option>${v.map(x => `<option>${esc(x)}</option>`).join('')}</select></div>`).join('')}<div style="align-self:end"><button class="ghost" id="clr">Clear</button></div></div>
+    <div class="filters"><div><label for="grp">Show</label><select id="grp"><option value="">Everyone</option><option value="agents">Agents</option><option value="staff">Leadership &amp; staff</option></select></div><div><label for="q">Name</label><input id="q" type="search" placeholder="Search by name"></div><button type="button" class="ghost" id="ftog" aria-expanded="false">Filters <span class="fcnt" id="fcnt"></span></button><div class="fmore" id="fmore">${F.map(([k, l, v]) => `<div><label for="f_${k}">${l}</label><select id="f_${k}"><option value="">All</option>${v.map(x => `<option>${esc(x)}</option>`).join('')}</select></div>`).join('')}<div style="align-self:end"><button class="ghost" id="clr">Clear</button></div></div></div>
     <div class="people" id="ppl"></div><dialog id="dlg"></dialog>`
   const draw = () => {
+    { const n = F.filter(([k]) => document.getElementById('f_' + k).value).length; const c = document.getElementById('fcnt'); c.textContent = n ? n : ''; c.style.display = n ? 'inline-grid' : 'none' }
     const q = document.getElementById('q').value.toLowerCase().trim()
     const g = document.getElementById('grp').value
     const r = rows.filter(a => (!g || (g === 'staff') === !!a.staff_group) && (!q || `${a.first_name} ${a.last_name}`.toLowerCase().includes(q)) && F.every(([k]) => { const v = document.getElementById('f_' + k).value; return !v || has(a, k, v) }))
@@ -45,6 +46,7 @@ export async function renderAgents(c) {
     dlg.onclick = e => { if (e.target === dlg) dlg.close() }
   }
   { const pq = new URLSearchParams((location.hash.split('?')[1] || '')).get('q'); if (pq) document.getElementById('q').value = pq }
+  document.getElementById('ftog').onclick = () => { const m = document.getElementById('fmore'); const o = m.classList.toggle('open'); document.getElementById('ftog').setAttribute('aria-expanded', o) }
   document.getElementById('q').oninput = draw; document.getElementById('grp').onchange = draw; F.forEach(([k]) => document.getElementById('f_' + k).onchange = draw)
   document.getElementById('clr').onclick = () => { document.getElementById('q').value = ''; document.getElementById('grp').value = ''; F.forEach(([k]) => { document.getElementById('f_' + k).value = '' }); draw() }
   draw()

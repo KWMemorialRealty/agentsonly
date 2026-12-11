@@ -252,3 +252,6 @@ h2.sh a{margin-left:auto}.glance h3 .sh{gap:9px}.lbl2.sh{font-size:11px}
 
 h2.sh{justify-content:flex-start;text-align:left}h2.sh .linkbtn{margin-left:4px;font-size:13px}
 @media(max-width:999px){.dash .dcol{display:contents}.dash .drest>*{order:2}.dash .drest>.starbar,.dash .drest>.starhint{order:-1}.dash .dcal>*{order:1}.dash .starhint{margin:0 4px 18px}}
+
+.fmore{display:contents}#ftog{display:none}.fcnt{display:none;place-items:center;min-width:20px;height:20px;border-radius:99px;background:var(--red);color:#fff;font-size:12px;padding:0 6px;margin-left:6px}
+@media(max-width:700px){.filters{display:grid;grid-template-columns:1fr 1fr;gap:10px}.filters>div:nth-child(-n+2){grid-column:1/-1}#ftog{display:inline-flex;align-items:center;justify-content:center;grid-column:1/-1;width:100%;padding:11px}#ftog::after{content:'▾';margin-left:8px}#ftog[aria-expanded=true]::after{content:'▴'}.fmore{display:none;grid-column:1/-1;grid-template-columns:1fr 1fr;gap:10px}.fmore.open{display:grid}}
