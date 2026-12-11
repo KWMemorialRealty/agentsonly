@@ -215,8 +215,28 @@ function importantPopup() {
   dlg.showModal()
 }
 
+async function pushPrompt(tries = 0) {
+  if (!me || document.getElementById('pushask')) return
+  let ask = {}; try { ask = JSON.parse(localStorage.getItem('pushAsk') || '{}') } catch { /* private mode */ }
+  if (ask.never || (ask.until && Date.now() < ask.until)) return
+  const pm = await import('./push.js'); const st = await pm.status(sb)
+  if (st !== 'off') return
+  if (document.querySelector('dialog[open]')) { if (tries < 6) setTimeout(() => pushPrompt(tries + 1), 5000); return }
+  const dlg = document.createElement('dialog'); dlg.id = 'pushask'; dlg.className = 'annpop'
+  dlg.innerHTML = `<div class="annpopin"><span class="pill">Stay in the loop</span><h2 style="display:block;margin:10px 0 8px">Turn on notifications?</h2><p style="margin:0 0 14px">Get a quick alert on this device for important office news and your open house approvals. You can change it any time in Settings.</p><p style="display:flex;gap:10px;flex-wrap:wrap;margin:0"><button type="button" id="pyes">Turn on notifications</button><button type="button" class="ghost" id="plater">Not now</button><button type="button" class="linkbtn" id="pnever">Don't ask again</button></p><p class="small" id="pmsg2" style="margin:10px 0 0"></p></div>`
+  document.body.appendChild(dlg)
+  const set = o => { try { localStorage.setItem('pushAsk', JSON.stringify(o)) } catch { /* private mode */ } }
+  const close = () => { dlg.close(); dlg.remove() }
+  dlg.querySelector('#plater').onclick = () => { set({ until: Date.now() + 3 * 864e5 }); close() }
+  dlg.querySelector('#pnever').onclick = () => { set({ never: true }); close() }
+  dlg.addEventListener('cancel', () => set({ until: Date.now() + 3 * 864e5 }))
+  dlg.querySelector('#pyes').onclick = async () => { const m = dlg.querySelector('#pmsg2'); try { m.textContent = 'One moment…'; await pm.enable(sb); m.className = 'small ok'; m.textContent = "You're all set."; setTimeout(close, 1200) } catch (e) { m.className = 'small err'; m.textContent = e.message || String(e); set({ until: Date.now() + 3 * 864e5 }) } }
+  dlg.showModal()
+}
+
 function wireHome() {
   importantPopup()
+  setTimeout(pushPrompt, 2500)
   document.querySelectorAll('[data-annx]').forEach(b => b.addEventListener('click', () => { const g = annDismissed(); g.push(b.dataset.annx); try { localStorage.setItem('annDone', JSON.stringify(g)) } catch { /* private mode */ } prefsSave(); b.closest('.annc').remove() }))
   const f = document.getElementById('qbf'); if (!f) return
   const sel = f.room, len = f.len; const sync = () => { const m = +sel.selectedOptions[0].dataset.m; if ([...len.options].some(o => +o.value === m)) len.value = String(m) }; sel.onchange = sync; sync()

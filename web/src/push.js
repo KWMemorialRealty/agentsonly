@@ -12,6 +12,7 @@ export async function status(sb) {
   return 'off'
 }
 export async function enable(sb) {
+  try { localStorage.removeItem('pushAsk') } catch { /* private mode */ }
   const perm = await Notification.requestPermission()
   if (perm !== 'granted') throw new Error('Notifications were not allowed. You can change this in your browser or phone settings.')
   const { publicKey } = await (await fetch(fnUrl(sb))).json()
@@ -23,6 +24,7 @@ export async function enable(sb) {
   if (error) throw error
 }
 export async function disable(sb) {
+  try { localStorage.setItem('pushAsk', JSON.stringify({ never: true })) } catch { /* private mode */ }
   const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription()
   if (sub) { await sb.from('push_subscriptions').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe() }
 }
