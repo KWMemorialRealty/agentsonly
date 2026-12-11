@@ -35,7 +35,7 @@ export async function renderCourse(c, id) {
     <style>@media(max-width:800px){.cgrid{grid-template-columns:1fr!important}}</style>`
   const show = sid => {
     const x = steps.find(s => s.id === sid); const i = steps.indexOf(x), nx = steps[i + 1]
-    document.getElementById('stage').innerHTML = `<h3 style="margin-top:0">${esc(x.title)}</h3>${x.video_url || !x.body ? player(esc, safeUrl, x.video_url) : ''}${x.body ? `<p style="margin-top:14px">${esc(x.body).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener"><u>$1</u></a>').replace(/\n/g, '<br>')}</p>` : ''}
+    document.getElementById('stage').innerHTML = `<h3 style="margin-top:0">${esc(x.title)}</h3>${x.video_url || !x.body ? player(esc, safeUrl, x.video_url) : ''}${x.body ? `<p style="margin-top:14px">${esc(x.body).replace(/\[([^\]]+)\]\((#\/[^\s)]+|https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<]+)/g, (m, t, u, raw) => raw ? `<a href="${raw}" target="_blank" rel="noopener"><u>${raw}</u></a>` : u[0] === '#' ? `<a class="btn" href="${u}">${t}</a>` : `<a href="${u}" target="_blank" rel="noopener"><u>${t}</u></a>`).replace(/\n/g, '<br>')}</p>` : ''}
       <p style="margin-top:14px">${me ? `<button id="mk">${done.has(x.id) ? 'Mark as not done' : 'Mark complete'}</button> ` : ''}${nx ? `<button class="ghost" data-step="${nx.id}">Next: ${esc(nx.title)}</button>` : ''}</p>`
     wire(); document.getElementById('stage').scrollIntoView({ behavior: 'smooth', block: 'start' })
     document.getElementById('mk')?.addEventListener('click', async () => {
