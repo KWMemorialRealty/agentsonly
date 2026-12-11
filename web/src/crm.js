@@ -23,13 +23,13 @@ export async function savePrivate(sb, id, form) {
 const when = x => x ? new Date(x).toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', year: 'numeric' }) : ''
 
 // Everything an agent has attended or completed: office-logged classes, event RSVPs, course progress.
-export async function history(sb, id, esc) {
+export async function history(sb, id, esc, admin = false) {
   const [{ data: att }, { data: rs }, { data: pr }, { data: cs }, { data: sec }, { data: st }, { data: ca }] = await Promise.all([
     sb.from('attendance').select('id,kind,title,occurred_on,hours,notes').eq('contact_id', id).order('occurred_on', { ascending: false }),
     sb.from('event_rsvps').select('id,status,checked_in_at,events(title,starts_at)').eq('contact_id', id),
     sb.from('course_progress').select('step_id,completed_at').eq('contact_id', id),
     sb.from('courses').select('id,title'), sb.from('course_sections').select('id,course_id'), sb.from('course_steps').select('id,section_id'),
-    sb.from('calendar_attendance').select('id,title,starts_at,status,confirmed').eq('contact_id', id).lt('starts_at', new Date().toISOString()).order('starts_at', { ascending: false })])
+    admin ? sb.from('calendar_attendance').select('id,title,starts_at,status,confirmed').eq('contact_id', id).lt('starts_at', new Date().toISOString()).order('starts_at', { ascending: false }) : Promise.resolve({ data: [] })])
   const secCourse = Object.fromEntries((sec || []).map(s => [s.id, s.course_id])), stepCourse = Object.fromEntries((st || []).map(s => [s.id, secCourse[s.section_id]]))
   const total = {}, done = {}; (st || []).forEach(s => { const c = stepCourse[s.id]; total[c] = (total[c] || 0) + 1 })
   ;(pr || []).forEach(p => { const c = stepCourse[p.step_id]; if (c) done[c] = (done[c] || 0) + 1 })
@@ -47,7 +47,7 @@ export async function renderAgentRecord(ctx, id, back) {
     sb.from('contacts').select('*').eq('id', id).maybeSingle(), sb.from('contact_private').select('*').eq('contact_id', id).maybeSingle(),
     sb.from('contact_notes').select('id,body,created_at').eq('contact_id', id).order('created_at', { ascending: false }), sb.from('credential_options').select('kind,name').order('name')])
   if (!a) { app.innerHTML = back + '<p>Agent not found.</p>'; return }
-  const h = await history(sb, id, esc)
+  const h = await history(sb, id, esc, true)
   const cer = (opts || []).filter(o => o.kind === 'certification'), des = (opts || []).filter(o => o.kind === 'designation'), mkt = (opts || []).filter(o => o.kind === 'market_area')
   const f = (k, l, t = 'text') => `<div><label>${l}</label><input name="${k}" type="${t}" value="${esc(Array.isArray(a[k]) ? a[k].join(', ') : a[k] || '')}"></div>`
   const chk = (n, list, have) => `<div class="chips">${list.map(o => `<label class="chip" style="margin:0"><input type="checkbox" name="${n}" value="${esc(o.name)}" style="width:auto;padding:0" ${(have || []).includes(o.name) ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</div>`
