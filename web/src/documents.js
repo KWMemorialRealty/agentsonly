@@ -93,3 +93,16 @@ export async function renderDocuments(c) {
     const { error } = await sb.from('documents').insert({ title: title.trim(), external_url: url.trim(), folder_id: document.getElementById('tf').value || null }); error ? alert(error.message) : (await load(), draw())
   }
 }
+
+// Stable link to one document (#/doc/<id>): opens the file, so it can be used in any link on the site.
+export async function renderDoc(c, id) {
+  const { sb, app, esc, need } = c
+  if (!need()) return
+  app.innerHTML = '<p class="muted">Opening the document…</p>'
+  const { data: x } = await sb.from('documents').select('title,storage_path,external_url').eq('id', id).maybeSingle()
+  if (!x) { app.innerHTML = '<div class="card"><b>That document is no longer available.</b><p><a href="#/documents"><u>Browse all documents</u></a></p></div>'; return }
+  if (x.external_url && !x.storage_path) { location.replace(x.external_url); return }
+  const { data, error } = await sb.storage.from('documents').createSignedUrl(x.storage_path, 300)
+  if (error) { app.innerHTML = `<p class="err">Could not open ${esc(x.title)}.</p>`; return }
+  location.replace(data.signedUrl)
+}

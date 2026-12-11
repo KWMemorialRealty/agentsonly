@@ -347,6 +347,7 @@ const routes = {
     }
   },
 
+  async doc(id) { const m = await import('./documents.js'); return m.renderDoc(ctx(), id) },
   async documents() { const m = await import('./documents.js'); return m.renderDocuments(ctx()) },
   async courses() { const m = await import('./courses.js'); return m.renderCourses(ctx()) },
   async course(id) { const m = await import('./courses.js'); return m.renderCourse(ctx(), id) },

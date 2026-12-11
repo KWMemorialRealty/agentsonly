@@ -89,6 +89,7 @@ export async function renderAdmin(ctx, tab = 'events') {
         ${byCat(c.id).map((l, li) => `<div class="tl"><time>${li + 1}</time><div><b>${esc(l.title)}</b> ${l.active ? '' : '<span class="tag">hidden</span>'}<br><span class="muted small">${esc(l.url)}${l.description ? ' · ' + esc(l.description) : ''}</span><br><button class="ghost" data-ed="${l.id}">Edit</button> <button class="ghost" data-mv="${l.id}" data-d="-1" ${li === 0 ? 'disabled' : ''}>↑</button> <button class="ghost" data-mv="${l.id}" data-d="1" ${li === byCat(c.id).length - 1 ? 'disabled' : ''}>↓</button> <button class="ghost" data-tog="${l.id}" data-on="${l.active}">${l.active ? 'Hide' : 'Show'}</button> <button class="ghost" data-del="${l.id}">Delete</button></div></div>`).join('') || '<p class="muted small">No links in this section.</p>'}</div>`).join('')}
       <form class="card" id="nc"><h3 style="margin-top:0">Add a section</h3><label>Section name</label><input name="name" required><p><button>Add section</button></p></form>
       <dialog id="led"><form class="pm" id="lf" style="text-align:left"><h2 style="display:block;margin:0 0 6px">Edit link</h2><label>Section</label><select name="category_id">${(cats || []).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><label>Title</label><input name="title" required><label>Link</label><input name="url" required><label>Short description</label><input name="description"><p><button>Save</button> <button type="button" class="ghost" id="lc">Cancel</button></p><p id="lmsg"></p></form></dialog>`
+    await addPagePicker(sb, '#f input[name=url], #lf input[name=url]')
     const again = () => renderAdmin(ctx, 'links')
     const nextOrder = rows => rows.reduce((m, r) => Math.max(m, r.sort_order || 0), 0) + 10
     document.getElementById('f').onsubmit = async ev => { ev.preventDefault(); const f = fv(ev.target); f.description = f.description || null; const { error } = await sb.from('wall_of_value_links').insert({ ...f, active: true, sort_order: nextOrder(byCat(f.category_id)) }); error ? msg(error.message, 1) : again() }
@@ -143,6 +144,7 @@ export async function renderAdmin(ctx, tab = 'events') {
         <h4 style="margin:6px 0">Quick links</h4>${(its || []).filter(i => i.dept_slug === x.slug).map(i => `<div class="tl"><time>${i.sort_order}</time><div><b>${esc(i.title)}</b> <span class="muted small">${esc(i.url)}</span> <button type="button" class="ghost" data-di="${i.id}">Remove</button></div></div>`).join('') || '<p class="muted small">None yet.</p>'}
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 10px"><div><label>Title</label><input class="nt"></div><div><label>Link (https://… or #/page/…)</label><input class="nu"></div><div><label>Short note</label><input class="nd"></div></div><p><button type="button" class="ghost addi">Add link</button></p></form>`).join('')}
       <form class="card" id="nd"><h3 style="margin-top:0">Add a department</h3><label>Name</label><input name="name" required><p><button>Add department</button></p><p id="msg"></p></form>`
+    await addPagePicker(sb, 'form[data-d] .nu')
     document.querySelectorAll('form[data-d]').forEach(f => {
       const slug = f.dataset.d, m = t => { f.querySelector('.msg').textContent = t }
       f.onsubmit = async ev => { ev.preventDefault(); const fd = new FormData(f), v = Object.fromEntries(fd), n = s => (s || '').trim() || null
@@ -239,4 +241,14 @@ export async function renderAdmin(ctx, tab = 'events') {
     document.getElementById('f').onsubmit = async ev => { ev.preventDefault(); const f = fv(ev.target); const { data: c } = await sb.from('contacts').select('id').eq('email', f.email.toLowerCase().trim()).maybeSingle(); if (!c) return msg('No agent has that email.', 1); const { error } = await sb.rpc('grant_admin_role', { p_contact: c.id, p_role: f.role }); error ? msg(error.message, 1) : renderAdmin(ctx, 'roles') }
     document.querySelectorAll('[data-rev]').forEach(b => b.onclick = async () => { if (!confirm('Remove admin access for this person?')) return; const { error } = await sb.rpc('revoke_admin_role', { p_contact: b.dataset.rev }); error ? alert(error.message) : renderAdmin(ctx, 'roles') })
   }
+}
+
+// "Or choose a page on this site" dropdown next to link boxes
+async function addPagePicker(sb, selector) {
+  const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  const [{ data: pg }, { data: dp }, { data: dc }] = await Promise.all([sb.from('site_pages').select('slug,title').order('title'), sb.from('departments').select('slug,name').order('name'), sb.from('documents').select('id,title').order('title')])
+  const core = [['Home', '#/'], ['Calendar', '#/calendar'], ['Events', '#/events'], ['Reserve a room', '#/reserve'], ['Agent directory', '#/agents'], ['Courses', '#/courses'], ['Training videos', '#/videos'], ['Exclusives (off-market)', '#/offmarket'], ['Open House Exchange', '#/openhouses'], ['Preferred Partners', '#/partners'], ['Resource Page', '#/wall'], ['Documents library', '#/documents'], ['All departments', '#/dept']]
+  const og = (l, rows) => `<optgroup label="${l}">${rows.map(([t, v]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</optgroup>`
+  const html = `<option value="">Or choose a page on this site…</option>${og('Main pages', core)}${og('Departments', (dp || []).map(x => [x.name, '#/dept/' + x.slug]))}${og('Information pages', (pg || []).map(x => [x.title || x.slug, '#/page/' + x.slug]))}${og('Documents (opens the file)', (dc || []).map(x => [x.title, '#/doc/' + x.id]))}`
+  document.querySelectorAll(selector).forEach(inp => { const sel = document.createElement('select'); sel.innerHTML = html; sel.style.marginTop = '6px'; sel.onchange = () => { if (sel.value) { inp.value = sel.value; sel.value = '' } }; inp.insertAdjacentElement('afterend', sel) })
 }
