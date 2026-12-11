@@ -37,6 +37,9 @@ const ICON = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
   phone: '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 006 6L16 13l5 2v4a2 2 0 01-2 2A16 16 0 013 5a2 2 0 012-2z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5M12 17v.5"/>',
   print: '<path d="M7 9V3h10v6M7 17H5a2 2 0 01-2-2v-4a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2h-2"/><rect x="7" y="14" width="10" height="7"/>',
 }
 const ic = k => `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`
@@ -44,29 +47,24 @@ const ic = k => `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin
 const KWLOGOS = '#/documents'
 // One menu drives the desktop dropdowns, the phone drawer and the page links. [label, href, sub-label?]
 const MENU = [
-  ['Departments', null, [
-    ['All departments', '#/dept', 'Who to ask and everything each offers'], ['Accounting', '#/dept/accounting'], ['Agent Success', '#/dept/agent-success'], ['Luxury', '#/dept/luxury'],
-    ['Marketing, Events & Operations', '#/dept/marketing'], ['Risk & Compliance', '#/dept/compliance'], ['Technology', '#/dept/technology'], ['Leadership', '#/page/leadership'], ['Preferred Partners', '#/partners', 'Lenders, title, inspectors and more']]],
-  ['Calendar', null, [['Calendar', '#/calendar', 'List, month and print'], ['Events', '#/events', 'Register for classes and events']]],
+  ['Calendar', null, [['Calendar', '#/calendar', 'List, month and print'], ['Events', '#/events', 'Register for classes and events'], ['Reserve a room', '#/reserve']]],
+  ['Learn', null, [['Courses', '#/courses'], ['Training Videos', '#/videos'], ['Road Map', '#/page/roadmap'], ['Culture', '#/page/culture']]],
+  ['Documents', '#/documents', null],
+  ['Agents', '#/agents', null],
+  ['Listings', null, [['Open House Exchange', '#/openhouses'], ['Exclusives', '#/offmarket', 'Off-market listings'], ['Listing Tools', '#/page/listing-tools'], ['Exclusive Resources', '#/page/exclusive-resources'], ['3D Tours (Matterport)', '#/page/matterport'], ['Marketing + Branding', '#/page/marketing-services']]],
+  ['Help & resources', '#/help', null],
   ['Command', 'https://agent.kw.com', null],
-  ['Reserve', '#/reserve', null],
-  ['Resources', null, [
-    ['Canva', 'https://canva.kw.com'], ['Contract Hotline', 'tel:+12814080214', '281-408-0214'], ['Courses', '#/courses'], ['Culture', '#/page/culture'],
-    ['KW MAC', '#/page/kwmac'], ['MVVBP', '#/page/mvvbp'], ['Open House Exchange', '#/openhouses'], ['Exclusives', '#/offmarket', 'Off-market listings'],
-    ['Exclusive Resources', '#/page/exclusive-resources'], ['Listing Tools', '#/page/listing-tools'], ['Resource Page', '#/wall'], ['Road Map', '#/page/roadmap'], ['Safety', '#/page/safety'], ['Training Videos', '#/videos']]],
-  ['Office', null, [
-    ['Agent Directory', '#/agents'], ['Agent Leadership Council', '#/page/alc'], ['Brokerage Information', '#/page/brokerage'], ['Documents', '#/documents'],
-    ['KW Logos', KWLOGOS], ['Leadership', '#/page/leadership'], ['Office Information', '#/page/office']]],
 ]
 const PAGES = { leadership: 'Leadership', culture: 'Culture', kwmac: 'KW MAC', mvvbp: 'MVVBP', roadmap: 'Road Map', 'exclusive-resources': 'Exclusive Resources', 'listing-tools': 'Listing Tools', matterport: '3D Tours', 'marketing-services': 'Marketing + Branding', safety: 'Safety', alc: 'Agent Leadership Council', brokerage: 'Brokerage Information', documents: 'Documents', office: 'Office Information' }
 const isExt = h => /^(https?:|tel:|mailto:)/i.test(h)
 const lk = (t, h, sub) => `<a href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="_blank" rel="noopener"' : ''}>${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</a>`
 
 const TILES = [
-  ['Agents', '#/agents', 'agents'], ['Reserve', '#/reserve', 'reserve'], ['Calendar', '#/calendar', 'calendar'], ['Events', '#/events', 'events'],
-  ['Command', 'https://agent.kw.com', 'command'], ['Exclusives', '#/offmarket', 'exclusives'], ['Open Houses', '#/openhouses', 'oh'], ['Preferred Partners', '#/partners', 'handshake'],
-  ['Training Videos', '#/videos', 'play'], ['Courses', '#/courses', 'school'], ['Get Paid', '#/dept/accounting', 'pay'], ['Compliance', '#/dept/compliance', 'shield'],
-  ['Tech Help', '#/dept/technology', 'tech'], ['Office', '#/page/office', 'office'], ['Resources', '#/wall', 'resources'], ['Community', '#/wall/Community and social', 'group'],
+  ['Calendar', '#/calendar', 'calendar'], ['Reserve', '#/reserve', 'reserve'], ['Agents', '#/agents', 'agents'], ['Documents', '#/documents', 'doc'],
+  ['Open Houses', '#/openhouses', 'oh'], ['Exclusives', '#/offmarket', 'exclusives'], ['Courses', '#/courses', 'school'], ['Help & resources', '#/help', 'help'],
+  ['Events', '#/events', 'events'], ['Command', 'https://agent.kw.com', 'command'], ['Preferred Partners', '#/partners', 'handshake'], ['Training Videos', '#/videos', 'play'],
+  ['Get Paid', '#/dept/accounting', 'pay'], ['Compliance', '#/dept/compliance', 'shield'], ['Tech Help', '#/dept/technology', 'tech'], ['Office', '#/page/office', 'office'],
+  ['Resources', '#/wall', 'resources'], ['Community', '#/wall/Community and social', 'group'],
 ]
 
 const c0 = { isAdmin: false }
@@ -84,12 +82,13 @@ async function refresh() {
     ? `<div class="mi"><button type="button" aria-haspopup="true">${t}</button><div class="dd">${kids.map(([a, b, c]) => lk(a, b, c)).join('')}</div></div>`
     : `<div class="mi">${lk(t, h)}</div>`).join('') : `<div class="mi"><a href="#/calendar">Calendar</a></div><div class="mi"><a href="#/events">Events</a></div>`
   const init = me ? ((me.first_name || '?')[0] + (me.last_name || '')[0]).toUpperCase() : ''
-  document.getElementById('tools').innerHTML = `<button class="ibtn" id="sbtn" aria-label="Search">${ic('search')}</button>` + (me
+  document.getElementById('tools').innerHTML = `<button class="ibtn" id="sbtn" aria-label="Search">${ic('search')}<span class="sl">Search</span></button>` + (me
     ? `<div class="acct"><button class="av" aria-label="Account" aria-haspopup="true">${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="">` : esc(init)}</button><div class="dd"><a href="#/me">My Profile<small>${esc(me.first_name || '')} ${esc(me.last_name || '')}</small></a><a href="#/myevents">My Events</a><a href="#/reserve">Reservations</a><a href="#/settings">Settings</a><a href="#/" id="out">Sign out</a></div></div>`
     : '<a class="btn" href="#/login">Sign in</a>')
   document.getElementById('drawerpn').innerHTML = `<p><a href="#/"><img src="/logo.png" alt="" style="height:44px"></a></p>` + (open ? MENU.map(([t, h, kids]) => kids ? `<details><summary>${t}</summary>${kids.map(([a, b]) => lk(a, b)).join('')}</details>` : `<details open><summary style="list-style:none">${lk(t, h)}</summary></details>`).join('') : '') + (me ? '<details open><summary style="list-style:none"><a href="#/me">My Profile</a></summary></details>' : '<p><a class="btn" href="#/login">Sign in</a></p>')
   const tab = (h, l, i) => `<a href="${h}">${ic(i)}${l}</a>`
-  document.getElementById('tabbar').innerHTML = tab('#/', 'Home', 'home') + tab('#/calendar', 'Calendar', 'calendar') + tab('#/reserve', 'Reserve', 'reserve') + tab('#/agents', 'Agents', 'agents') + (me ? tab('#/me', 'Me', 'user') : tab('#/login', 'Sign in', 'user'))
+  document.getElementById('tabbar').innerHTML = tab('#/', 'Home', 'home') + tab('#/calendar', 'Calendar', 'calendar') + tab('#/courses', 'Learn', 'school') + tab('#/documents', 'Docs', 'doc') + (open ? '<a href="#/more" id="moretab">' + ic('more') + 'More</a>' : tab('#/login', 'Sign in', 'user'))
+  document.getElementById('moretab')?.addEventListener('click', e => { e.preventDefault(); drawer.classList.add('open') })
   document.getElementById('out')?.addEventListener('click', async e => { e.preventDefault(); await sb.auth.signOut(); location.hash = '#/' })
   document.getElementById('sbtn')?.addEventListener('click', openSearch)
   if (me) sb.rpc('is_admin').then(({ data: ok }) => { if (ok && !document.querySelector('#menu a[href="#/admin"]')) document.getElementById('menu').insertAdjacentHTML('beforeend', '<div class="mi"><a href="#/admin">Admin</a></div>') })
@@ -119,6 +118,10 @@ async function upcoming(limit = 40) {
   return { ev: ev || [], cal: tidy }
 }
 
+const DEFAULT_TILES = ['Calendar', 'Reserve', 'Agents', 'Documents', 'Open Houses', 'Exclusives', 'Courses', 'Help & resources']
+const tilesGet = () => { try { const v = JSON.parse(localStorage.getItem('tiles') || 'null'); return Array.isArray(v) ? v : DEFAULT_TILES } catch { return DEFAULT_TILES } }
+const tilesSet = a => { try { localStorage.setItem('tiles', JSON.stringify(a)) } catch { /* private mode */ } }
+let tileEdit = false
 const pinsGet = () => { try { return JSON.parse(localStorage.getItem('pins') || '[]') } catch { return [] } }
 const pinsSet = a => { try { localStorage.setItem('pins', JSON.stringify(a)) } catch { /* private mode */ } }
 const tileHtml = ([t, h, i], pinned) => `<div class="tilewrap"><a class="tile" href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="_blank" rel="noopener"' : ''}>${ic(i)}<span>${t}</span></a><button class="pin ${pinned ? 'on' : ''}" data-pin="${t}" title="${pinned ? 'Unpin' : 'Pin to top'}" aria-label="Pin ${t}">★</button></div>`
@@ -174,12 +177,9 @@ document.addEventListener('keydown', e => {
 })
 
 function wireHub() {
-  const box = document.getElementById('gs'), out = document.getElementById('gsr'); let t
-  box?.addEventListener('input', () => {
-    clearTimeout(t); const q = box.value.trim()
-    if (q.length < 2) { out.innerHTML = ''; out.hidden = true; return }
-    t = setTimeout(async () => { out.hidden = false; out.innerHTML = await runSearch(q) }, 250)
-  })
+  document.getElementById('gsopen')?.addEventListener('click', openSearch)
+  document.getElementById('tcust')?.addEventListener('click', () => { tileEdit = !tileEdit; routes.home() })
+  document.querySelectorAll('[data-vis]').forEach(b => b.addEventListener('click', () => { const n = b.dataset.vis; const v = tilesGet(); tilesSet(v.includes(n) ? v.filter(x => x !== n) : [...v, n]); routes.home() }))
   document.querySelectorAll('[data-pin]').forEach(b => b.addEventListener('click', e => {
     e.preventDefault(); const n = b.dataset.pin; const p = pinsGet(); pinsSet(p.includes(n) ? p.filter(x => x !== n) : [...p, n]); routes.home()
   }))
@@ -253,15 +253,35 @@ const routes = {
       ${live[0] && next[0] ? `<hr><div class="meta">Up next: <b>${esc(next[0].title)}</b> · ${fTime(next[0].starts_at)}</div>` : ''}</div>` : `<div class="now"><span class="pill">All clear</span><h2>No events right now</h2><div class="meta">Check the calendar for what's coming.</div><a class="btn" href="#/calendar">Open calendar</a></div>`
     const feat = ev.filter(e => new Date(e.starts_at) > now).slice(0, 4)
     const open = me || PREVIEW
-    const p = pinsGet(); const sorted = [...TILES.filter(t => p.includes(t[0])), ...TILES.filter(t => !p.includes(t[0]))]
+    const p = pinsGet(); const vis = tilesGet()
+    const shown = TILES.filter(t => tileEdit || vis.includes(t[0]) || p.includes(t[0]))
+    const sorted = [...shown.filter(t => p.includes(t[0])), ...shown.filter(t => !p.includes(t[0]))]
+    const editTile = ([t, h, i]) => `<div class="tilewrap"><button type="button" class="tile tsel ${vis.includes(t) ? 'on' : ''}" data-vis="${esc(t)}" aria-pressed="${vis.includes(t)}">${ic(i)}<span>${t}</span><b class="chk">${vis.includes(t) ? '✓' : ''}</b></button></div>`
     app.innerHTML = `<div class="hello"><div class="date">${d(new Date(), { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>${greet()}${me?.first_name ? ', ' + esc(me.first_name) : ''}!</h1></div>
-      ${open ? `<div class="search">${ic('search')}<input id="gs" type="search" placeholder="Search events, videos, partners, forms and links…" autocomplete="off"><div id="gsr" class="sres" hidden></div></div>` : ''}
+      ${open ? `<button type="button" class="search fakesearch" id="gsopen">${ic('search')}<span>Search events, documents, agents, forms and links…</span><kbd>/</kbd></button>` : ''}
       ${open ? (me ? '' : '<div class="card"><b>Preview.</b> This is a look at the new agent hub. Real sign-in and personal data are switched on later.</div>') : '<div class="card"><b>Agents:</b> <a href="#/login"><u>sign in</u></a> to open the whole hub. Events below are open to everyone.</div>'}
-      ${open ? `<div class="tiles" style="margin-bottom:26px">${sorted.map(t => tileHtml(t, p.includes(t[0]))).join('')}</div>` : ''}
       <div class="hero">${card}${open ? await todayStrip(true) : '<div></div>'}</div>
+      ${open ? `<h2>${tileEdit ? 'Choose your shortcuts' : 'Your shortcuts'} <button type="button" class="linkbtn" id="tcust">${tileEdit ? 'Done' : 'Customize'}</button></h2>${tileEdit ? '<p class="muted small" style="margin:-6px 0 12px">Tap a shortcut to show or hide it. Star one on the home page to keep it first.</p>' : ''}<div class="tiles" style="margin-bottom:26px">${sorted.map(t => tileEdit ? editTile(t) : tileHtml(t, p.includes(t[0]))).join('')}</div>` : ''}
       ${feat.length ? `<h2>Upcoming events <a href="#/events">See all</a></h2><div class="evcards">${feat.map(evCard).join('')}</div>` : ''}
 `
     wireHub()
+  },
+
+  async help() {
+    if (!need()) return
+    const G = [
+      ['Get paid', 'doc', [['Commission and transaction forms', '#/dept/accounting'], ['Accounting team', '#/dept/accounting']]],
+      ['Find a contract or form', 'doc', [['All documents', '#/documents'], ['Contract hotline', 'tel:+12814080214', '281-408-0214'], ['KW logos', '#/documents']]],
+      ['Market a listing', 'exclusives', [['Marketing + Branding', '#/page/marketing-services'], ['3D tours (Matterport)', '#/page/matterport'], ['Listing tools', '#/page/listing-tools'], ['Canva', 'https://canva.kw.com']]],
+      ['Ask compliance or legal', 'shield', [['Risk and compliance', '#/dept/compliance'], ['Email legal', 'mailto:legal@kwmemorial.com', 'legal@kwmemorial.com']]],
+      ['Fix a tech problem', 'tech', [['Technology help', '#/dept/technology'], ['Printer and computer support', '#/page/itsupport'], ['KW Command help', 'https://answers.kw.com/hc/en-us']]],
+      ['Stay safe', 'shield', [['Safety resources', '#/page/safety']]],
+      ['Grow your business', 'school', [['Courses', '#/courses'], ['Training videos', '#/videos'], ['Exclusive resources', '#/page/exclusive-resources'], ['Preferred partners', '#/partners']]],
+      ['Meet the team', 'agents', [['Agent directory', '#/agents'], ['Leadership', '#/page/leadership'], ['Agent Leadership Council', '#/page/alc'], ['All departments', '#/dept']]],
+      ['About the office', 'office', [['Office information', '#/page/office'], ['Brokerage information', '#/page/brokerage'], ['Culture', '#/page/culture'], ['KW MAC', '#/page/kwmac'], ['Resource page', '#/wall']]],
+    ]
+    app.innerHTML = `<h1>Help &amp; resources</h1><p class="muted" style="margin:-4px 0 16px">Pick what you need to do. Or <a href="#/" id="hsr"><u>search everything</u></a>.</p><div class="helpgrid">${G.map(([t, i, links]) => `<section class="card help"><h3>${ic(i)}${t}</h3>${links.map(([a, h, s]) => lk(a, h, s)).join('')}</section>`).join('')}</div>`
+    document.getElementById('hsr').onclick = e => { e.preventDefault(); openSearch() }
   },
 
   async calendar() {

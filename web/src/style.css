@@ -160,3 +160,14 @@ button.ev,button.vcard{color:var(--ink);font-weight:inherit;padding:0;border-rad
 .gsh input{border:0;box-shadow:none;font-size:18px;padding:6px 0;flex:1;outline:none;background:none}
 .gsh button{padding:4px 10px;font-size:12px}
 .gso{overflow:auto;padding:6px 10px 14px}
+
+.fakesearch{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#fff;color:var(--mut);font-weight:500;padding:17px 20px;font-size:16px;border:1px solid var(--line);border-radius:16px;box-shadow:var(--sh);position:relative}
+.fakesearch:hover{background:#fff;border-color:#c9c9ce;color:var(--ink2)}.fakesearch svg{width:22px;height:22px;stroke:var(--mut);fill:none;stroke-width:1.8;flex:none}.fakesearch span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fakesearch kbd{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 8px;color:var(--mut)}
+.linkbtn{background:none;color:var(--red);padding:0;font-size:14px;font-weight:600;margin-left:8px;border-radius:0}.linkbtn:hover{background:none;text-decoration:underline}
+.tile.tsel{width:100%;text-align:left;color:var(--ink);background:#fff;border:1px dashed #c9c9ce;opacity:.6;position:relative}.tile.tsel.on{opacity:1;border:1px solid #c9a45c}.tile.tsel:hover{background:#fff}
+.tsel .chk{margin-left:auto;color:#9a7a2e;font-size:18px}
+.helpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
+.card.help h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:16px}.card.help h3 svg{width:22px;height:22px;stroke:var(--red);fill:none;stroke-width:1.6;flex:none}
+.card.help a{display:block;padding:9px 4px;text-decoration:none;border-top:1px solid var(--line);color:var(--ink2);font-weight:550}.card.help a:hover{color:var(--ink);background:var(--hl)}.card.help a small{display:block;color:var(--mut);font-weight:400}
+#sbtn .sl{display:none}@media(min-width:861px){#sbtn{width:auto;padding:0 16px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}#sbtn .sl{display:inline}}
