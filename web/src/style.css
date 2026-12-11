@@ -144,3 +144,6 @@ dialog{border:0;border-radius:24px;padding:0;max-width:560px;width:calc(100% - 2
 @media print{.dayp{display:none}}
 
 .seg button:hover{background:var(--hl);color:var(--ink)}.seg button.on:hover{background:#fff}
+
+.person:hover,.person:focus,.person:active{background:none;color:inherit}
+.person:hover .ph2{box-shadow:0 0 0 3px var(--hlb)}
