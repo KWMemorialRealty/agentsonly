@@ -100,7 +100,7 @@ async function refresh() {
   { const h = document.getElementById('hlp'), p = document.getElementById('hlpd'); if (h) { h.onclick = e => { e.stopPropagation(); p.hidden = !p.hidden }; p.addEventListener('click', () => { p.hidden = true }) } }
   document.getElementById('drawerpn').innerHTML = `<p><a href="#/"><img src="/logo.png" alt="" style="height:44px"></a></p>` + (open ? MENU.map(([t, h, kids]) => kids ? `<details><summary>${t}</summary>${kids.map(([a, b]) => lk(a, b)).join('')}</details>` : `<details open><summary style="list-style:none">${lk(t, h)}</summary></details>`).join('') : '') + (me ? '<details open><summary style="list-style:none"><a href="#/me">My Profile</a></summary></details>' : '<p><a class="btn" href="#/login">Sign in</a></p>')
   const tab = (h, l, i) => `<a href="${h}">${ic(i)}${l}</a>`
-  document.getElementById('tabbar').innerHTML = tab('#/', 'Home', 'home') + tab('#/calendar', 'Calendar', 'calendar') + tab('#/courses', 'Learn', 'school') + tab('#/documents', 'Docs', 'doc') + (open ? '<a href="#/more" id="moretab">' + ic('more') + 'More</a>' : tab('#/login', 'Sign in', 'user'))
+  document.getElementById('tabbar').innerHTML = tab('#/', 'Home', 'home') + tab('#/calendar', 'Calendar', 'calendar') + tab('#/agents', 'Directory', 'agents') + tab('#/reserve', 'Reserve', 'reserve') + (open ? '<a href="#/more" id="moretab">' + ic('more') + 'More</a>' : tab('#/login', 'Sign in', 'user'))
   document.getElementById('moretab')?.addEventListener('click', e => { e.preventDefault(); drawer.classList.add('open') })
   document.getElementById('out')?.addEventListener('click', async e => { e.preventDefault(); await sb.auth.signOut(); location.hash = '#/' })
   document.getElementById('sbtn')?.addEventListener('click', openSearch)
