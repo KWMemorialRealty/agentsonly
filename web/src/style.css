@@ -251,3 +251,4 @@ h2.sh a{margin-left:auto}.glance h3 .sh{gap:9px}.lbl2.sh{font-size:11px}
 .dash .starhint{margin:0 4px 18px}.dash .drest{margin-top:22px}@media(min-width:1000px){.dash .drest{margin-top:0}}
 
 h2.sh{justify-content:flex-start;text-align:left}h2.sh .linkbtn{margin-left:4px;font-size:13px}
+@media(max-width:999px){.dash .dcol{display:contents}.dash .drest>*{order:2}.dash .drest>.starbar,.dash .drest>.starhint{order:-1}.dash .dcal>*{order:1}.dash .starhint{margin:0 4px 18px}}
