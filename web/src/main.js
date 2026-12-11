@@ -206,8 +206,8 @@ const showEvent = i => {
   dlg.showModal()
 }
 const calState = { view: 'list', y: null, m: null, f: '', q: '', sel: null }
-const CLS = /class|training|workshop|orientation|clinic|risk management|mastermind|compliance|contract|lunch|certification|coaching|webinar|course/i
-const classify = i => i.kind === 'Event' ? 'Classes' : CLS.test(i.title) ? 'Classes' : /committee|connect|council/i.test(i.title) ? 'Committees' : /social|party|wine|happy|holiday|potluck|closed|closure/i.test(i.title) ? 'Social & office' : 'Other'
+const CLS = /class|training|workshop|orientation|clinic|risk management|breakthrough|📌|mastermind|compliance|contract|lunch|certification|coaching|webinar|course/i
+const classify = i => i.kind === 'Event' ? 'Classes' : (CLS.test(i.title) || (/tuthill training/i.test(i.location || '') && !/^private event/i.test(i.title))) ? 'Classes' : /committee|connect|council/i.test(i.title) ? 'Committees' : /social|party|wine|happy|holiday|potluck|closed|closure/i.test(i.title) ? 'Social & office' : 'Other'
 
 const routes = {
   async home() {
