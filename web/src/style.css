@@ -137,8 +137,8 @@ dialog{border:0;border-radius:24px;padding:0;max-width:560px;width:calc(100% - 2
 .org-row.solo{grid-template-columns:1fr}.org-row.solo .org-figs{gap:24px}
 .dstaff{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin:10px 0 22px}.dperson{display:flex;gap:14px;background:#fff;border-radius:12px;padding:14px;align-items:flex-start}.dperson img,.dperson .ph{width:84px;height:84px;flex:none;border-radius:12px;object-fit:cover;object-position:top;background:#eee;display:flex;align-items:center;justify-content:center;color:#888;font-size:24px}.dact{display:flex;gap:8px;margin:8px 0 0}.dact .btn{padding:6px 12px;font-size:13px}
 
-.mwrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
-.dayp{position:sticky;top:12px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--sh)}
+.dayp{position:fixed;top:0;right:0;bottom:0;width:min(380px,92vw);z-index:60;background:#fff;border-left:1px solid var(--line);padding:56px 20px 20px;box-shadow:-12px 0 32px rgba(0,0,0,.14);overflow:auto;transform:translateX(105%);transition:transform .2s}
+.dayp.open{transform:none}.dayx{position:absolute;top:12px;right:12px}
 .dayev{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.dayev time{width:96px;flex:none;font-size:13px;color:var(--mut)}
 .month .c{cursor:pointer}.month .c:hover{background:var(--hl)}.month .c.sel{outline:2px solid var(--red);outline-offset:-2px}
-@media(max-width:900px){.mwrap{grid-template-columns:1fr}.dayp{position:static}}
+@media print{.dayp{display:none}}

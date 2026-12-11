@@ -257,9 +257,9 @@ const routes = {
       const list = items.filter(i => !calState.f || i.kind === calState.f)
       if (calState.q.trim()) document.getElementById('cal').innerHTML = drawResults(list, calState.q)
       else if (calState.view === 'month') {
-        if (!calState.sel) calState.sel = dayKey(new Date())
-        document.getElementById('cal').innerHTML = `<div class="mwrap"><div>${drawMonth(list)}</div><aside class="dayp" id="dayp">${calState.sel ? drawDay(list, calState.sel) : '<p class="muted">Select a date to see everything happening that day.</p>'}</aside></div>`
-        document.querySelectorAll('[data-day]').forEach(c => { const pick = () => { calState.sel = c.dataset.day; paint(); document.getElementById('dayp')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }; c.onclick = pick; c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick() } } })
+        document.getElementById('cal').innerHTML = `${drawMonth(list)}<aside class="dayp ${calState.sel ? 'open' : ''}" id="dayp"><button class="ghost dayx" id="dayx" aria-label="Close">✕</button>${calState.sel ? drawDay(list, calState.sel) : ''}</aside>`
+        document.getElementById('dayx').onclick = () => { calState.sel = null; paint() }
+        document.querySelectorAll('[data-day]').forEach(c => { const pick = () => { calState.sel = c.dataset.day; paint() }; c.onclick = pick; c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick() } } })
       } else document.getElementById('cal').innerHTML = drawList(list)
       document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === calState.view))
       document.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === calState.f))
@@ -267,8 +267,10 @@ const routes = {
       document.getElementById('pm')?.addEventListener('click', () => step(-1)); document.getElementById('nm')?.addEventListener('click', () => step(1))
       document.getElementById('tm')?.addEventListener('click', () => { calState.y = +d(new Date(), { year: 'numeric' }); calState.m = +d(new Date(), { month: 'numeric' }) - 1; paint() })
     }
+    const nowMs0 = Date.now(), live = items.filter(i => new Date(i.starts_at) <= nowMs0 && new Date(i.ends_at) >= nowMs0), upn = items.filter(i => new Date(i.starts_at) > nowMs0 && dayKey(i.starts_at) === dayKey(new Date())).slice(0, 3)
+    const nowBox = `<div class="now noprint" style="margin:0 0 14px;padding:16px 18px"><span class="pill">${live.length ? 'Happening now' : 'Nothing right now'}</span>${live.map(i => `<div class="dayev" style="border:0;padding:8px 0 0"><time>until ${fTime(i.ends_at)}</time><div>${link(i)}<b>${esc(i.title)}</b>${endLink(i)}<br><span class="muted small">${esc(i.location || '')}</span></div></div>`).join('')}${upn.length ? `<div class="muted small" style="margin-top:10px">Later today: ${upn.map(i => `${fTime(i.starts_at)} ${esc(i.title)}`).join(' · ')}</div>` : ''}</div>`
     app.innerHTML = `<div class="ph"><div><h1>Calendar</h1><p class="sub">Classes, committees, social and office events.</p></div><div class="noprint" style="display:flex;gap:10px;flex-wrap:wrap"><div class="seg"><button data-v="list">List</button><button data-v="month">Month</button></div><button class="ghost" id="pr">Print</button></div></div>
-      <div class="noprint" style="margin:0 0 10px"><input id="cq" type="search" placeholder="Search the calendar (title, place, type)" value="${esc(calState.q)}" aria-label="Search the calendar" style="max-width:420px;width:100%"></div>
+      ${nowBox}<div class="noprint" style="margin:0 0 10px"><input id="cq" type="search" placeholder="Search the calendar (title, place, type)" value="${esc(calState.q)}" aria-label="Search the calendar" style="max-width:420px;width:100%"></div>
       <div class="chips noprint"><button class="chip" data-f="">All</button>${cats.map(c => `<button class="chip" data-f="${esc(c)}">${esc(c)}</button>`).join('')}</div><div id="cal"></div>`
     document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { calState.view = b.dataset.v; paint() })
     document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { calState.f = b.dataset.f; paint() })
