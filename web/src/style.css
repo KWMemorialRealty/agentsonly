@@ -150,3 +150,5 @@ dialog{border:0;border-radius:24px;padding:0;max-width:560px;width:calc(100% - 2
 
 #evd{border:0;border-radius:20px;padding:0;max-width:min(560px,94vw);width:100%;box-shadow:0 24px 60px rgba(0,0,0,.3)}#evd::backdrop{background:rgba(20,21,26,.5)}
 .evdl{position:relative;padding:28px 26px 24px}.evdesc{max-height:46vh;overflow:auto;font-size:15px}.evdesc p{margin:0 0 10px}
+
+button.ev,button.vcard{color:var(--ink);font-weight:inherit;padding:0;border-radius:20px}button.ev .bd b{color:var(--ink)}button.ev .muted{color:var(--mut)}
