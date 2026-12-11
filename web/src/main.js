@@ -403,15 +403,15 @@ const routes = {
       ${me && !welcomed() ? `<div class="card welcome"><b>Welcome to Agents Only.</b> Three quick things to try:<ol><li><b>Search</b> for anything from the top of any page, or press <b>/</b>.</li><li>Tap the <b>★</b> on a shortcut to pin it right under the search bar.</li><li>Tap <b>Customize</b> to pick the shortcuts you use.</li></ol><button type="button" id="wdone">Got it</button></div>` : ''}
       ${open ? (me ? '' : '<div class="card"><b>Preview.</b> This is a look at the new agent hub. Real sign-in and personal data are switched on later.</div>') : '<div class="card"><b>Agents:</b> <a href="#/login"><u>sign in</u></a> to open the whole hub. Events below are open to everyone.</div>'}
       ${ann ? `<div class="annwrap">${ann}</div>` : ''}
+      <div class="starwide">${open && !tileEdit ? (starred.length ? `<div class="starbar"><div class="lbl2 sh" style="margin-left:0">${sic('star', 'gold')}Your starred</div><div class="tiles small">${starred.map(t => tileHtml(t, true)).join('')}</div></div>` : '<p class="muted small starhint">Tap the ★ on any shortcut below to pin it here.</p>') : ''}</div>
       <div class="dash">
         <div class="dcol dcal">
           <div class="hero compact">${card}${open ? await todayStrip(true) : '<div></div>'}</div>
           ${feat.length ? `<h2 class="sh">${sic('reserve', 'cal')}Upcoming events <a href="#/events">See all</a></h2><div class="evcards">${feat.map(evCard).join('')}</div>` : ''}
         </div>
         <div class="dcol drest">
-          ${open && !tileEdit ? (starred.length ? `<div class="starbar"><div class="lbl2 sh" style="margin-left:0">${sic('star', 'gold')}Your starred</div><div class="tiles small">${starred.map(t => tileHtml(t, true)).join('')}</div></div>` : '<p class="muted small starhint">Tap the ★ on any shortcut below to pin it here.</p>') : ''}
+          <div class="mineW">${mine}</div>
           ${qb}
-          ${mine}
           ${glance}
           ${open ? `<h2 class="sh">${sic('grid', 'lst')}<span>${tileEdit ? 'Choose your shortcuts' : 'Shortcuts'}</span><button type="button" class="linkbtn" id="tcust">${tileEdit ? 'Done' : 'Customize'}</button></h2><p class="muted small" style="margin:-6px 0 12px">${tileEdit ? 'Tap a shortcut to show or hide it.' : 'Tap the ★ on any shortcut to pin it to the top of this side.'}</p><div class="tiles small" style="margin-bottom:26px">${shown.map(t => tileEdit ? editTile(t) : tileHtml(t, false)).join('')}</div>` : ''}
         </div>

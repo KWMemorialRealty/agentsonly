@@ -286,3 +286,6 @@ h2.sh{justify-content:flex-start;text-align:left}h2.sh .linkbtn{margin-left:4px;
 @media(min-width:701px){.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:10px;align-items:start;margin-right:30px}.azs{right:8px}.azs button{font-size:11px;padding:1px 7px}.prh{cursor:pointer}.prh:hover{background:var(--hl)}}
 @media(min-width:901px){.menu{flex-wrap:wrap}}@media(min-width:901px) and (max-width:1120px){.menu .mi>a,.menu .mi>button{padding-left:10px;padding-right:10px}}
 .dash .evcards{margin-bottom:24px}.dash .hero.compact{margin-bottom:22px}@media(min-width:1000px){.dash .evcards{margin-bottom:0}}
+
+.starwide:empty{display:none}.starwide .starbar{margin:0 0 20px}.starwide .starhint{margin:0 4px 16px}
+@media(max-width:999px){.dash .drest>*{order:4}.dash .drest>.mineW{order:2}.dash .dcal>*{order:3}.dash .dcal>.hero{order:1}}
