@@ -41,7 +41,7 @@ const ICON = {
 }
 const ic = k => `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`
 
-const KWLOGOS = 'https://drive.google.com/drive/folders/1mI4IRLJXSiz7BKeCXAzJDkkyWFU0gt-P?usp=sharing'
+const KWLOGOS = '#/documents'
 // One menu drives the desktop dropdowns, the phone drawer and the page links. [label, href, sub-label?]
 const MENU = [
   ['Departments', null, [
