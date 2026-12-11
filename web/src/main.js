@@ -176,6 +176,35 @@ async function todayStrip(hero) {
 
 const evCard = e => { const dt = new Date(e.starts_at); return `<a class="ev" href="#/event/${esc(e.slug)}"><div class="im"><span class="dt"><small>${d(dt, { month: 'short' }).toUpperCase()}</small>${d(dt, { day: 'numeric' })}</span>${e.image_url ? `<img src="${esc(e.image_url)}" alt="" loading="lazy">` : 'KW MEMORIAL'}</div><div class="bd"><b>${esc(e.title)}</b><span class="muted small">${fTime(e.starts_at)}${e.location ? ' · ' + esc(e.location) : ''}</span><br><span class="pill soft">Register</span></div></a>` }
 
+const cleanHtml = html => {
+  const ok = new Set(['P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'UL', 'OL', 'LI', 'H1', 'H2', 'H3', 'H4', 'A', 'DIV', 'SPAN'])
+  const doc = new DOMParser().parseFromString(`<body>${html || ''}</body>`, 'text/html')
+  const walk = n => { [...n.childNodes].forEach(c => {
+    if (c.nodeType === 3) return
+    if (c.nodeType !== 1) return c.remove()
+    if (['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT'].includes(c.tagName)) return c.remove()
+    walk(c)
+    if (!ok.has(c.tagName)) { c.replaceWith(...c.childNodes); return }
+    const href = c.tagName === 'A' ? c.getAttribute('href') : null;
+    [...c.attributes].forEach(at => c.removeAttribute(at.name))
+    if (c.tagName === 'A') { if (href && /^(https?:|mailto:|tel:)/i.test(href)) { c.setAttribute('href', href); c.setAttribute('target', '_blank'); c.setAttribute('rel', 'noopener') } else c.replaceWith(...c.childNodes) }
+    if (c.tagName.startsWith('H')) { const b = document.createElement('b'); b.append(...c.childNodes); c.replaceWith(b, document.createElement('br')) }
+  }) }
+  walk(doc.body)
+  return doc.body.innerHTML
+}
+const showEvent = i => {
+  let dlg = document.getElementById('evd')
+  if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'evd'; document.body.appendChild(dlg); dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close() }) }
+  const same = dayKey(i.starts_at) === dayKey(i.ends_at)
+  const when = same ? `${d(i.starts_at, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}<br>${fTime(i.starts_at)} – ${fTime(i.ends_at)}` : `${d(i.starts_at, { weekday: 'long', month: 'long', day: 'numeric' })}, ${fTime(i.starts_at)}<br>to ${d(i.ends_at, { weekday: 'long', month: 'long', day: 'numeric' })}, ${fTime(i.ends_at)}`
+  const desc = cleanHtml(i.description)
+  const ext = i.href && /^https?:/i.test(i.href) ? i.href : null
+  dlg.innerHTML = `<div class="evdl"><button class="ghost dayx" id="evx" aria-label="Close">✕</button><span class="tag">${esc(i.kind || '')}</span><h2 style="display:block;margin:8px 0 10px">${esc(i.title)}</h2><p style="margin:0 0 6px"><b>${when}</b></p>${i.location ? `<p style="margin:0 0 12px">📍 ${esc(i.location)}</p>` : ''}${desc.trim() ? `<div class="prose evdesc">${desc}</div>` : '<p class="muted">No further details were added for this event.</p>'}<p style="margin:16px 0 0;display:flex;gap:10px;flex-wrap:wrap">${i.slug ? `<a class="btn" href="#/event/${esc(i.slug)}">Details and sign-up</a>` : ''}${ext ? `<a class="btn ghost" href="${esc(ext)}" target="_blank" rel="noopener">More information</a>` : ''}</p></div>`
+  dlg.querySelector('#evx').onclick = () => dlg.close()
+  dlg.querySelectorAll('a[href^="#/"]').forEach(a => a.addEventListener('click', () => dlg.close()))
+  dlg.showModal()
+}
 const calState = { view: 'list', y: null, m: null, f: '', q: '', sel: null }
 const CLS = /class|training|workshop|orientation|clinic|risk management|mastermind|compliance|contract|lunch|certification|coaching|webinar|course/i
 const classify = i => i.kind === 'Event' ? 'Classes' : CLS.test(i.title) ? 'Classes' : /committee|connect|council/i.test(i.title) ? 'Committees' : /social|party|wine|happy|holiday|potluck|closed|closure/i.test(i.title) ? 'Social & office' : 'Other'
@@ -209,18 +238,18 @@ const routes = {
   async calendar() {
     const since = new Date(Date.now() - 62 * 864e5).toISOString()
     const [{ data: ev }, { data: cal }] = await Promise.all([
-      sb.from('events').select('id,slug,title,starts_at,ends_at,location').gte('ends_at', since).order('starts_at').limit(500),
-      (me || PREVIEW) ? sb.from('calendar_events').select('id,title,starts_at,ends_at,location,url').gte('ends_at', since).order('starts_at').limit(1000) : Promise.resolve({ data: [] }),
+      sb.from('events').select('id,slug,title,description,starts_at,ends_at,location').gte('ends_at', since).order('starts_at').limit(500),
+      (me || PREVIEW) ? sb.from('calendar_events').select('id,title,description,starts_at,ends_at,location,url').gte('ends_at', since).order('starts_at').limit(1000) : Promise.resolve({ data: [] }),
     ])
     const evKeys = new Set((ev || []).map(e => new Date(e.starts_at).getTime() + '|' + (e.location || '').toLowerCase()))
     const items = [...(ev || []).map(e => ({ ...e, href: `#/event/${e.slug}`, kind: 'Event' })),
       ...(cal || []).filter(c => !evKeys.has(new Date(c.starts_at).getTime() + '|' + (c.location || '').toLowerCase())).map(c => ({ ...c, title: /^private event/i.test(c.title) ? 'Private event (room reserved)' : c.title, href: c.url, kind: 'Calendar' }))]
       .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))
-    items.forEach(i => { i.kind = classify(i) })
+    items.forEach((i, n) => { i.kind = classify(i); i.n = n })
     const cats = ['Classes', 'Committees', 'Social & office', 'Other'].filter(c => items.some(i => i.kind === c))
     const nowD = new Date(); if (calState.y == null) { calState.y = +d(nowD, { year: 'numeric' }); calState.m = +d(nowD, { month: 'numeric' }) - 1 }
-    const link = i => i.href ? `<a href="${esc(i.href)}" ${/^https?:/i.test(i.href) ? 'target="_blank" rel="noopener"' : ''}>` : '<span>'
-    const endLink = i => i.href ? '</a>' : '</span>'
+    const link = i => `<a href="#/calendar" data-ev="${i.n}">`
+    const endLink = () => '</a>'
     const drawList = list => {
       const nowMs = Date.now(); let last = ''
       return list.filter(i => new Date(i.ends_at) >= nowMs).map(i => {
@@ -275,6 +304,7 @@ const routes = {
     document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { calState.view = b.dataset.v; paint() })
     document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { calState.f = b.dataset.f; paint() })
     document.getElementById('pr').onclick = () => window.print()
+    app.onclick = e => { const a = e.target.closest('[data-ev]'); if (!a) return; e.preventDefault(); showEvent(items[+a.dataset.ev]) }
     let qt; document.getElementById('cq').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { calState.q = e.target.value; paint() }, 150) }
     paint()
   },
