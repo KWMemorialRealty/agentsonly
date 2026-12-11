@@ -1,0 +1,95 @@
+// Documents library: folders of files stored on the site. Everyone signed in can open them; admins can add, edit and remove.
+const fmtSize = n => !n ? '' : n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'
+const clean = s => String(s).normalize('NFKD').replace(/[^\w.\- ]+/g, '').replace(/\s+/g, ' ').trim() || 'file'
+const icon = d => { const t = (d.mime || d.storage_path || d.external_url || '').toLowerCase(); return /pdf/.test(t) ? '📄' : /sheet|excel|xls|csv/.test(t) ? '📊' : /word|doc/.test(t) ? '📝' : /presentation|ppt/.test(t) ? '📽️' : /image|png|jpe?g|svg/.test(t) ? '🖼️' : d.external_url && /folder/.test(d.external_url) ? '📁' : '📎' }
+const st = { q: '', f: '' }
+
+export async function renderDocuments(c) {
+  const { sb, app, esc, me, need } = c
+  if (!need()) return
+  const isAdm = me ? (await sb.rpc('is_admin')).data : false
+  let folders = [], docs = []
+  const load = async () => {
+    const [{ data: f }, { data: dd }] = await Promise.all([sb.from('doc_folders').select('id,name,sort_order').order('sort_order').order('name'), sb.from('documents').select('id,folder_id,title,description,storage_path,external_url,size_bytes,mime,created_at').order('title')])
+    folders = f || []; docs = dd || []
+  }
+  await load()
+  const msg = (t, bad) => { const m = document.getElementById('dmsg'); if (m) { m.textContent = t; m.style.color = bad ? 'var(--red)' : 'var(--mut)' } }
+  const draw = () => {
+    const q = st.q.toLowerCase().split(/\s+/).filter(Boolean)
+    const fname = id => folders.find(f => f.id === id)?.name || 'Unfiled'
+    const shown = docs.filter(x => (!st.f || x.folder_id === st.f || (st.f === 'none' && !x.folder_id)) && q.every(w => `${x.title} ${x.description || ''} ${fname(x.folder_id)}`.toLowerCase().includes(w)))
+    const groups = [...folders.map(f => [f.id, f.name]), ['none', 'Unfiled']].map(([id, name]) => [id, name, shown.filter(x => (x.folder_id || 'none') === id)]).filter(([id, , l]) => l.length || (isAdm && !st.f && !q.length && id !== 'none'))
+    document.getElementById('dl').innerHTML = groups.map(([id, name, l]) => `<h2 style="margin-top:26px">${esc(name)}${isAdm && id !== 'none' ? ` <button class="ghost small" data-rf="${id}" style="font-size:12px;padding:4px 10px">Rename</button> <button class="ghost small" data-df="${id}" style="font-size:12px;padding:4px 10px">Delete folder</button>` : ''}</h2>` +
+      (l.map(x => `<div class="tl"><time style="width:36px;font-size:22px">${icon(x)}</time><div style="flex:1"><a href="#" data-open="${x.id}"><b>${esc(x.title)}</b></a>${x.external_url && !x.storage_path ? ' <span class="tag">link</span>' : ''}<br><span class="muted small">${esc(x.description || '')} ${fmtSize(x.size_bytes)}</span>${isAdm ? `<br><button class="ghost" data-ed="${x.id}" style="font-size:12px;padding:4px 10px">Edit</button> <button class="ghost" data-rm="${x.id}" style="font-size:12px;padding:4px 10px">Remove</button>` : ''}</div></div>`).join('') || '<p class="muted small">Nothing in this folder yet.</p>')).join('') || '<p class="muted">No documents match.</p>'
+    document.querySelectorAll('[data-fc]').forEach(b => b.classList.toggle('on', b.dataset.fc === st.f))
+  }
+  const opts = sel => `<option value="">Unfiled</option>${folders.map(f => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}`
+  app.innerHTML = `<div class="ph"><div><h1>Market Center Documents</h1><p class="sub">Policies, contracts, forms and logos.</p></div></div>
+    <div class="noprint" style="margin:0 0 10px"><input id="dq" type="search" placeholder="Search documents" value="${esc(st.q)}" aria-label="Search documents" style="max-width:420px;width:100%"></div>
+    <div class="chips noprint"><button class="chip" data-fc="">All</button>${folders.map(f => `<button class="chip" data-fc="${f.id}">${esc(f.name)}</button>`).join('')}</div>
+    ${isAdm ? `<div class="card noprint" id="up" style="margin:14px 0"><h3 style="margin-top:0">Add documents</h3>
+      <p class="muted small" style="margin-top:0">Drag files here, or choose them. You can also upload a whole folder: each subfolder becomes a folder here. Files up to 50 MB each.</p>
+      <div id="drop" style="border:2px dashed var(--hlb);border-radius:14px;padding:22px;text-align:center;background:var(--hl)">Drop files here</div>
+      <p style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0 0"><label class="btn ghost" style="margin:0;cursor:pointer">Choose files<input id="pf" type="file" multiple hidden></label><label class="btn ghost" style="margin:0;cursor:pointer">Upload a folder<input id="pd" type="file" webkitdirectory multiple hidden></label><span class="muted small">Put new files in:</span><select id="tf" style="width:auto">${opts('')}</select><button class="ghost" id="nf">New folder</button><button class="ghost" id="nl">Add a link</button></p><p id="dmsg" class="small"></p></div>` : ''}
+    <div id="dl"></div><dialog id="dd"><form class="pm" id="df" style="text-align:left"><h2 style="display:block;margin:0 0 8px">Edit document</h2><input type="hidden" name="id"><label>Title</label><input name="title" required><label>Description</label><input name="description"><label>Folder</label><select name="folder_id"></select><p style="display:flex;gap:10px"><button>Save</button><button type="button" class="ghost" id="dc">Cancel</button></p></form></dialog>`
+  draw()
+  document.getElementById('dq').oninput = e => { st.q = e.target.value; draw() }
+  document.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => { st.f = b.dataset.fc; draw() })
+  app.onclick = async e => {
+    const t = e.target.closest('[data-open],[data-ed],[data-rm],[data-rf],[data-df]'); if (!t) return
+    if (t.dataset.open) {
+      e.preventDefault(); const x = docs.find(y => y.id === t.dataset.open)
+      if (x.external_url && !x.storage_path) return void window.open(x.external_url, '_blank', 'noopener')
+      const w = window.open('', '_blank'); const { data, error } = await sb.storage.from('documents').createSignedUrl(x.storage_path, 300)
+      if (error) { w?.close(); return alert('Could not open this file: ' + error.message) } w.location = data.signedUrl
+    } else if (t.dataset.ed) {
+      const x = docs.find(y => y.id === t.dataset.ed), f = document.getElementById('df'); f.id.value = x.id; f.title.value = x.title; f.description.value = x.description || ''; f.folder_id.innerHTML = opts(x.folder_id); document.getElementById('dd').showModal()
+    } else if (t.dataset.rm) {
+      const x = docs.find(y => y.id === t.dataset.rm); if (!confirm(`Remove “${x.title}”? ${x.storage_path ? 'The file is deleted and cannot be restored.' : 'Only the link is removed.'}`)) return
+      if (x.storage_path) await sb.storage.from('documents').remove([x.storage_path])
+      const { error } = await sb.from('documents').delete().eq('id', x.id); if (error) return alert(error.message); await load(); draw()
+    } else if (t.dataset.rf) {
+      const f = folders.find(y => y.id === t.dataset.rf), n = prompt('Folder name', f.name); if (!n || n.trim() === f.name) return
+      const { error } = await sb.from('doc_folders').update({ name: n.trim() }).eq('id', f.id); error ? alert(error.message) : renderDocuments(c)
+    } else if (t.dataset.df) {
+      const f = folders.find(y => y.id === t.dataset.df), n = docs.filter(x => x.folder_id === f.id).length
+      if (!confirm(`Delete the folder “${f.name}”? ${n ? `Its ${n} document${n === 1 ? '' : 's'} will move to Unfiled.` : ''}`)) return
+      const { error } = await sb.from('doc_folders').delete().eq('id', f.id); error ? alert(error.message) : renderDocuments(c)
+    }
+  }
+  if (!isAdm) return
+  document.getElementById('dc').onclick = () => document.getElementById('dd').close()
+  document.getElementById('df').onsubmit = async e => { e.preventDefault(); const f = e.target; const { error } = await sb.from('documents').update({ title: f.title.value.trim(), description: f.description.value.trim() || null, folder_id: f.folder_id.value || null }).eq('id', f.id.value); if (error) return alert(error.message); document.getElementById('dd').close(); await load(); draw() }
+  const folderId = async name => {
+    let f = folders.find(x => x.name.toLowerCase() === name.toLowerCase()); if (f) return f.id
+    const { data, error } = await sb.from('doc_folders').insert({ name, sort_order: folders.length + 1 }).select().single(); if (error) throw error; folders.push(data); return data.id
+  }
+  const upload = async list => {
+    list = [...list].filter(f => f.size && !f.name.startsWith('.')); if (!list.length) return
+    let ok = 0, bad = []
+    for (const [n, f] of list.entries()) {
+      msg(`Uploading ${n + 1} of ${list.length}: ${f.name}`)
+      try {
+        const parts = (f.webkitRelativePath || '').split('/'); const dir = parts.length > 2 ? parts[parts.length - 2] : parts.length === 2 ? parts[0] : ''
+        const fid = dir ? await folderId(dir) : (document.getElementById('tf').value || null)
+        const path = `${crypto.randomUUID()}/${clean(f.name)}`
+        const { error } = await sb.storage.from('documents').upload(path, f, { contentType: f.type || undefined }); if (error) throw error
+        const { error: e2 } = await sb.from('documents').insert({ folder_id: fid, title: f.name.replace(/\.[^.]+$/, ''), storage_path: path, size_bytes: f.size, mime: f.type || null }); if (e2) { await sb.storage.from('documents').remove([path]); throw e2 }
+        ok++
+      } catch (err) { bad.push(`${f.name} (${err.message})`) }
+    }
+    await load(); draw(); msg(`${ok} uploaded.${bad.length ? ' Not uploaded: ' + bad.join('; ') : ''}`, bad.length > 0)
+    const tf = document.getElementById('tf'); const v = tf.value; tf.innerHTML = opts(v)
+  }
+  document.getElementById('pf').onchange = e => { upload(e.target.files); e.target.value = '' }
+  document.getElementById('pd').onchange = e => { upload(e.target.files); e.target.value = '' }
+  const drop = document.getElementById('drop')
+  drop.ondragover = e => { e.preventDefault(); drop.style.background = '#fff' }; drop.ondragleave = () => { drop.style.background = '' }
+  drop.ondrop = e => { e.preventDefault(); drop.style.background = ''; upload(e.dataTransfer.files) }
+  document.getElementById('nf').onclick = async () => { const n = prompt('New folder name'); if (!n?.trim()) return; try { await folderId(n.trim()); renderDocuments(c) } catch (err) { alert(err.message) } }
+  document.getElementById('nl').onclick = async () => {
+    const title = prompt('Title for the link'); if (!title) return; const url = prompt('Link (https://…)'); if (!url || !/^https?:\/\//i.test(url)) return alert('The link must start with https://')
+    const { error } = await sb.from('documents').insert({ title: title.trim(), external_url: url.trim(), folder_id: document.getElementById('tf').value || null }); error ? alert(error.message) : (await load(), draw())
+  }
+}

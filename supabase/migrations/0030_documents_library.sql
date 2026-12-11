@@ -1,0 +1,1 @@
+-- Applied via MCP: doc_folders, documents, private storage bucket "documents" with admin-only write, member read; seeded with existing Google Drive links.

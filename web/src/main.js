@@ -55,7 +55,7 @@ const MENU = [
     ['KW MAC', '#/page/kwmac'], ['MVVBP', '#/page/mvvbp'], ['Open House Exchange', '#/openhouses'], ['Exclusives', '#/offmarket', 'Off-market listings'],
     ['Exclusive Resources', '#/page/exclusive-resources'], ['Listing Tools', '#/page/listing-tools'], ['Resource Page', '#/wall'], ['Road Map', '#/page/roadmap'], ['Safety', '#/page/safety'], ['Training Videos', '#/videos']]],
   ['Office', null, [
-    ['Agent Directory', '#/agents'], ['Agent Leadership Council', '#/page/alc'], ['Brokerage Information', '#/page/brokerage'], ['Documents', '#/page/documents'],
+    ['Agent Directory', '#/agents'], ['Agent Leadership Council', '#/page/alc'], ['Brokerage Information', '#/page/brokerage'], ['Documents', '#/documents'],
     ['KW Logos', KWLOGOS], ['Leadership', '#/page/leadership'], ['Office Information', '#/page/office']]],
 ]
 const PAGES = { leadership: 'Leadership', culture: 'Culture', kwmac: 'KW MAC', mvvbp: 'MVVBP', roadmap: 'Road Map', 'exclusive-resources': 'Exclusive Resources', 'listing-tools': 'Listing Tools', matterport: '3D Tours', 'marketing-services': 'Marketing + Branding', safety: 'Safety', alc: 'Agent Leadership Council', brokerage: 'Brokerage Information', documents: 'Documents', office: 'Office Information' }
@@ -347,6 +347,7 @@ const routes = {
     }
   },
 
+  async documents() { const m = await import('./documents.js'); return m.renderDocuments(ctx()) },
   async courses() { const m = await import('./courses.js'); return m.renderCourses(ctx()) },
   async course(id) { const m = await import('./courses.js'); return m.renderCourse(ctx(), id) },
 
