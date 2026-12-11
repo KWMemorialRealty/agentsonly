@@ -122,6 +122,7 @@ const DEFAULT_TILES = ['Calendar', 'Reserve', 'Agents', 'Documents', 'Open House
 const tilesGet = () => { try { const v = JSON.parse(localStorage.getItem('tiles') || 'null'); return Array.isArray(v) ? v : DEFAULT_TILES } catch { return DEFAULT_TILES } }
 const tilesSet = a => { try { localStorage.setItem('tiles', JSON.stringify(a)) } catch { /* private mode */ } }
 let tileEdit = false
+const welcomed = () => { try { return localStorage.getItem('welcomed') === '1' } catch { return true } }
 const pinsGet = () => { try { return JSON.parse(localStorage.getItem('pins') || '[]') } catch { return [] } }
 const pinsSet = a => { try { localStorage.setItem('pins', JSON.stringify(a)) } catch { /* private mode */ } }
 const tileHtml = ([t, h, i], pinned) => `<div class="tilewrap"><a class="tile" href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="_blank" rel="noopener"' : ''}>${ic(i)}<span>${t}</span></a><button class="pin ${pinned ? 'on' : ''}" data-pin="${t}" title="${pinned ? 'Unpin' : 'Pin to top'}" aria-label="Pin ${t}">★</button></div>`
@@ -178,6 +179,7 @@ document.addEventListener('keydown', e => {
 
 function wireHub() {
   document.getElementById('gsopen')?.addEventListener('click', openSearch)
+  document.getElementById('wdone')?.addEventListener('click', () => { try { localStorage.setItem('welcomed', '1') } catch { /* private mode */ } routes.home() })
   document.getElementById('tcust')?.addEventListener('click', () => { tileEdit = !tileEdit; routes.home() })
   document.querySelectorAll('[data-vis]').forEach(b => b.addEventListener('click', () => { const n = b.dataset.vis; const v = tilesGet(); tilesSet(v.includes(n) ? v.filter(x => x !== n) : [...v, n]); routes.home() }))
   document.querySelectorAll('[data-pin]').forEach(b => b.addEventListener('click', e => {
@@ -258,6 +260,7 @@ const routes = {
     const sorted = [...shown.filter(t => p.includes(t[0])), ...shown.filter(t => !p.includes(t[0]))]
     const editTile = ([t, h, i]) => `<div class="tilewrap"><button type="button" class="tile tsel ${vis.includes(t) ? 'on' : ''}" data-vis="${esc(t)}" aria-pressed="${vis.includes(t)}">${ic(i)}<span>${t}</span><b class="chk">${vis.includes(t) ? '✓' : ''}</b></button></div>`
     app.innerHTML = `<div class="hello"><div class="date">${d(new Date(), { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>${greet()}${me?.first_name ? ', ' + esc(me.first_name) : ''}!</h1></div>
+      ${me && !welcomed() ? `<div class="card welcome"><b>Welcome to Agents Only.</b> Three quick things to try:<ol><li><b>Search</b> for anything with the bar below or press <b>/</b>.</li><li>Open <b>Calendar</b> to see classes and book a room.</li><li>Tap <b>Customize</b> to pick the shortcuts you use.</li></ol><button type="button" id="wdone">Got it</button></div>` : ''}
       ${open ? `<button type="button" class="search fakesearch" id="gsopen">${ic('search')}<span>Search events, documents, agents, forms and links…</span><kbd>/</kbd></button>` : ''}
       ${open ? (me ? '' : '<div class="card"><b>Preview.</b> This is a look at the new agent hub. Real sign-in and personal data are switched on later.</div>') : '<div class="card"><b>Agents:</b> <a href="#/login"><u>sign in</u></a> to open the whole hub. Events below are open to everyone.</div>'}
       <div class="hero">${card}${open ? await todayStrip(true) : '<div></div>'}</div>
