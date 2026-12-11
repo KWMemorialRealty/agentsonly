@@ -176,7 +176,7 @@ async function todayStrip(hero) {
 
 const evCard = e => { const dt = new Date(e.starts_at); return `<a class="ev" href="#/event/${esc(e.slug)}"><div class="im"><span class="dt"><small>${d(dt, { month: 'short' }).toUpperCase()}</small>${d(dt, { day: 'numeric' })}</span>${e.image_url ? `<img src="${esc(e.image_url)}" alt="" loading="lazy">` : 'KW MEMORIAL'}</div><div class="bd"><b>${esc(e.title)}</b><span class="muted small">${fTime(e.starts_at)}${e.location ? ' · ' + esc(e.location) : ''}</span><br><span class="pill soft">Register</span></div></a>` }
 
-const calState = { view: 'list', y: null, m: null, f: '' }
+const calState = { view: 'list', y: null, m: null, f: '', q: '', sel: null }
 const CLS = /class|training|workshop|orientation|clinic|risk management|mastermind|compliance|contract|lunch|certification|coaching|webinar|course/i
 const classify = i => i.kind === 'Event' ? 'Classes' : CLS.test(i.title) ? 'Classes' : /committee|connect|council/i.test(i.title) ? 'Committees' : /social|party|wine|happy|holiday|potluck|closed|closure/i.test(i.title) ? 'Social & office' : 'Other'
 
@@ -228,6 +228,18 @@ const routes = {
         return `${h}<div class="tl"><time>${fTime(i.starts_at)}${i.ends_at ? ' – ' + fTime(i.ends_at) : ''}</time><div>${link(i)}<b>${esc(i.title)}</b>${endLink(i)}<br><span class="muted small">${esc(i.location || '')} <span class="tag">${esc(i.kind)}</span></span></div></div>`
       }).join('') || empty('Nothing scheduled.')
     }
+    const drawDay = (list, k) => {
+      const es = list.filter(i => dayKey(i.starts_at) === k)
+      const [mm, dd, yy] = k.split('/'); const lab = d(new Date(Date.UTC(+yy, +mm - 1, +dd, 12)), { weekday: 'long', month: 'long', day: 'numeric' })
+      return `<h3 style="margin:0 0 8px">${lab}</h3><p class="muted small" style="margin:0 0 10px">${es.length} ${es.length === 1 ? 'event' : 'events'}</p>` + (es.map(i => `<div class="dayev"><time>${fTime(i.starts_at)}${i.ends_at ? ' – ' + fTime(i.ends_at) : ''}</time><div>${link(i)}<b>${esc(i.title)}</b>${endLink(i)}<br><span class="muted small">${esc(i.location || '')} <span class="tag">${esc(i.kind)}</span></span></div></div>`).join('') || '<p class="muted">Nothing scheduled this day.</p>')
+    }
+    const drawResults = (list, q) => {
+      const t = q.toLowerCase().split(/\s+/).filter(Boolean)
+      const hit = list.filter(i => { const h = `${i.title} ${i.location || ''} ${i.kind}`.toLowerCase(); return t.every(w => h.includes(w)) })
+      let last = ''
+      return `<p class="muted small">${hit.length} ${hit.length === 1 ? 'match' : 'matches'} for “${esc(q)}”</p>` + (hit.map(i => { const k = dayKey(i.starts_at); const h = k !== last ? `<div class="day">${d(i.starts_at, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</div>` : ''; last = k
+        return `${h}<div class="tl"><time>${fTime(i.starts_at)}</time><div>${link(i)}<b>${esc(i.title)}</b>${endLink(i)}<br><span class="muted small">${esc(i.location || '')} <span class="tag">${esc(i.kind)}</span></span></div></div>` }).join('') || empty('No events match.'))
+    }
     const drawMonth = list => {
       const { y, m } = calState; const first = new Date(Date.UTC(y, m, 1)); const lead = first.getUTCDay(); const dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate()
       const by = {}; list.forEach(i => { const k = dayKey(i.starts_at); (by[k] ||= []).push(i) })
@@ -236,14 +248,19 @@ const routes = {
         const day = n - lead + 1; const dt = new Date(Date.UTC(y, m, day)); const out = day < 1 || day > dim
         const k = `${String(dt.getUTCMonth() + 1).padStart(2, '0')}/${String(dt.getUTCDate()).padStart(2, '0')}/${dt.getUTCFullYear()}`
         const es = by[k] || []
-        cells.push(`<div class="c ${out ? 'out' : ''} ${k === todayK ? 'today' : ''}"><span class="n">${dt.getUTCDate()}</span>${es.slice(0, 4).map(i => `${i.href ? link(i).replace('<a ', '<a class="e' + (i.kind === 'Classes' ? ' cl' : '') + '" ') : `<span class="e ${i.kind === 'Classes' ? 'cl' : ''}">`}${fTime(i.starts_at).replace(':00', '').replace(' ', '').toLowerCase()} ${esc(i.title)}${endLink(i)}`).join('')}${es.length > 4 ? `<div class="more">+${es.length - 4} more</div>` : ''}</div>`)
+        cells.push(`<div class="c ${out ? 'out' : ''} ${k === todayK ? 'today' : ''} ${k === calState.sel ? 'sel' : ''}" data-day="${k}" tabindex="0" role="button" aria-label="${es.length} events on ${k}"><span class="n">${dt.getUTCDate()}</span>${es.slice(0, 4).map(i => `<span class="e ${i.kind === 'Classes' ? 'cl' : ''}">${fTime(i.starts_at).replace(':00', '').replace(' ', '').toLowerCase()} ${esc(i.title)}</span>`).join('')}${es.length > 4 ? `<div class="more">+${es.length - 4} more</div>` : ''}</div>`)
       }
       return `<div class="mhead"><button class="ghost" id="pm" aria-label="Previous month">‹</button><h3>${first.toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</h3><button class="ghost" id="nm" aria-label="Next month">›</button><button class="ghost" id="tm">Today</button></div>
         <div class="month">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(x => `<div class="dow">${x}</div>`).join('')}${cells.join('')}</div>`
     }
     const paint = () => {
       const list = items.filter(i => !calState.f || i.kind === calState.f)
-      document.getElementById('cal').innerHTML = calState.view === 'month' ? drawMonth(list) : drawList(list)
+      if (calState.q.trim()) document.getElementById('cal').innerHTML = drawResults(list, calState.q)
+      else if (calState.view === 'month') {
+        if (!calState.sel) calState.sel = dayKey(new Date())
+        document.getElementById('cal').innerHTML = `<div class="mwrap"><div>${drawMonth(list)}</div><aside class="dayp" id="dayp">${calState.sel ? drawDay(list, calState.sel) : '<p class="muted">Select a date to see everything happening that day.</p>'}</aside></div>`
+        document.querySelectorAll('[data-day]').forEach(c => { const pick = () => { calState.sel = c.dataset.day; paint(); document.getElementById('dayp')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }; c.onclick = pick; c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick() } } })
+      } else document.getElementById('cal').innerHTML = drawList(list)
       document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === calState.view))
       document.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === calState.f))
       const step = n => { calState.m += n; if (calState.m < 0) { calState.m = 11; calState.y-- } if (calState.m > 11) { calState.m = 0; calState.y++ } paint() }
@@ -251,10 +268,12 @@ const routes = {
       document.getElementById('tm')?.addEventListener('click', () => { calState.y = +d(new Date(), { year: 'numeric' }); calState.m = +d(new Date(), { month: 'numeric' }) - 1; paint() })
     }
     app.innerHTML = `<div class="ph"><div><h1>Calendar</h1><p class="sub">Classes, committees, social and office events.</p></div><div class="noprint" style="display:flex;gap:10px;flex-wrap:wrap"><div class="seg"><button data-v="list">List</button><button data-v="month">Month</button></div><button class="ghost" id="pr">Print</button></div></div>
+      <div class="noprint" style="margin:0 0 10px"><input id="cq" type="search" placeholder="Search the calendar (title, place, type)" value="${esc(calState.q)}" aria-label="Search the calendar" style="max-width:420px;width:100%"></div>
       <div class="chips noprint"><button class="chip" data-f="">All</button>${cats.map(c => `<button class="chip" data-f="${esc(c)}">${esc(c)}</button>`).join('')}</div><div id="cal"></div>`
     document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { calState.view = b.dataset.v; paint() })
     document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { calState.f = b.dataset.f; paint() })
     document.getElementById('pr').onclick = () => window.print()
+    let qt; document.getElementById('cq').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { calState.q = e.target.value; paint() }, 150) }
     paint()
   },
 
