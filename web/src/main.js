@@ -53,12 +53,12 @@ const MENU = [
   ['Resources', null, [
     ['Canva', 'https://canva.kw.com'], ['Contract Hotline', 'tel:+12814080214', '281-408-0214'], ['Courses', '#/courses'], ['Culture', '#/page/culture'],
     ['KW MAC', '#/page/kwmac'], ['MVVBP', '#/page/mvvbp'], ['Open House Exchange', '#/openhouses'], ['Exclusives', '#/offmarket', 'Off-market listings'],
-    ['Resource Page', '#/wall'], ['Road Map', '#/page/roadmap'], ['Safety', '#/page/safety'], ['Training Videos', '#/videos']]],
+    ['Exclusive Resources', '#/page/exclusive-resources'], ['Listing Tools', '#/page/listing-tools'], ['Resource Page', '#/wall'], ['Road Map', '#/page/roadmap'], ['Safety', '#/page/safety'], ['Training Videos', '#/videos']]],
   ['Office', null, [
     ['Agent Directory', '#/agents'], ['Agent Leadership Council', '#/page/alc'], ['Brokerage Information', '#/page/brokerage'], ['Documents', '#/page/documents'],
     ['KW Logos', KWLOGOS], ['Leadership', '#/page/leadership'], ['Office Information', '#/page/office']]],
 ]
-const PAGES = { leadership: 'Leadership', culture: 'Culture', kwmac: 'KW MAC', mvvbp: 'MVVBP', roadmap: 'Road Map', safety: 'Safety', alc: 'Agent Leadership Council', brokerage: 'Brokerage Information', documents: 'Documents', office: 'Office Information' }
+const PAGES = { leadership: 'Leadership', culture: 'Culture', kwmac: 'KW MAC', mvvbp: 'MVVBP', roadmap: 'Road Map', 'exclusive-resources': 'Exclusive Resources', 'listing-tools': 'Listing Tools', matterport: '3D Tours', 'marketing-services': 'Marketing + Branding', safety: 'Safety', alc: 'Agent Leadership Council', brokerage: 'Brokerage Information', documents: 'Documents', office: 'Office Information' }
 const isExt = h => /^(https?:|tel:|mailto:)/i.test(h)
 const lk = (t, h, sub) => `<a href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="_blank" rel="noopener"' : ''}>${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</a>`
 
