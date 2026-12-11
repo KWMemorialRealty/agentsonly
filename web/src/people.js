@@ -99,7 +99,7 @@ export async function renderMe(c) {
     const file = e.target.files[0]; if (!file) return
     try {
       msg('Uploading…'); const blob = await resize(file); const path = `${me.id}/${Date.now()}.jpg`
-      const { error } = await sb.storage.from('agent-photos').upload(path, blob, { contentType: 'image/jpeg', upsert: true }); if (error) throw error
+      const { error } = await sb.storage.from('agent-photos').upload(path, blob, { contentType: 'image/jpeg' }); if (error) throw error
       const url = sb.storage.from('agent-photos').getPublicUrl(path).data.publicUrl
       const { error: e2 } = await sb.from('contacts').update({ photo_url: url }).eq('id', me.id); if (e2) throw e2
       document.getElementById('pv').innerHTML = `<img src="${esc(url)}" alt="" style="width:100%;height:100%;object-fit:cover">`; msg('Photo updated.'); refresh()
