@@ -1,0 +1,1 @@
+-- Applied via MCP: calendar_attendance (agents mark going/attended on Google-calendar events).

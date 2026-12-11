@@ -1,11 +1,12 @@
 // Admin console: everything an office admin needs, no code. Access is enforced by the database
 // (row-level security), so these screens simply fail for anyone who is not an admin.
+const bk = { view: 'cal', y: null, m: null, day: null }
 export async function renderAdmin(ctx, tab = 'events') {
   let recId = null; if (tab.startsWith('agent/')) { recId = tab.slice(6); tab = 'agent' }
   const { sb, app, esc, me, fFull } = ctx
   const [{ data: isAdm }, { data: isSuper }, { data: isFull }] = await Promise.all([sb.rpc('is_admin'), sb.rpc('is_super_user'), sb.rpc('is_full_admin')])
   if (!me || !isAdm) { app.innerHTML = '<h1>Admin</h1><div class="card">This area is for office admins.</div>'; return }
-  const tabs = [['announcements', 'Announcements'], ['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Agents'], ['creds', 'Credentials'], ['courses', 'Courses'], ['depts', 'Departments'], ['pages', 'Pages'], ['documents', 'Documents'], ...(isSuper ? [['roles', 'Admins']] : [])]
+  const tabs = [['announcements', 'Announcements'], ['attendance', 'Attendance'], ['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Agents'], ['creds', 'Credentials'], ['courses', 'Courses'], ['depts', 'Departments'], ['pages', 'Pages'], ['documents', 'Documents'], ...(isSuper ? [['roles', 'Admins']] : [])]
   const head = `<h1>Admin</h1><div class="chips">${tabs.map(([k, l]) => `<a class="chip ${k === tab ? 'on' : ''}" href="#/admin/${k}">${l}</a>`).join('')}</div>`
   if (tab === 'documents') { const m = await import('./documents.js'); return m.renderDocuments({ ...ctx, need: ctx.need || (() => true) }, head + '<p class="muted">Upload, edit and remove the files agents see under Office, Documents. <a href="#/documents"><u>View as agents see it</u></a></p>') }
   if (tab === 'agent') { const m = await import('./crm.js'); return m.renderAgentRecord(ctx, recId, `<p><a href="#/admin/agents">← All agents</a></p>`) }
@@ -112,7 +113,7 @@ export async function renderAdmin(ctx, tab = 'events') {
   }
 
   if (tab === 'bookings') {
-    const [{ data: rooms }, { data: bk }] = await Promise.all([sb.from('rooms').select('id,name').order('name'), sb.from('bookings').select('id,room_id,contact_id,title,during,status,contacts(first_name,last_name,email,phone)').order('created_at', { ascending: false }).limit(500)])
+    const [{ data: rooms }, { data: bk }] = await Promise.all([sb.from('rooms').select('id,name').order('name'), sb.from('bookings').select('id,room_id,contact_id,title,during,status,contacts(first_name,last_name,email,phone)').order('created_at', { ascending: false }).limit(1500)])
     const rn = Object.fromEntries((rooms || []).map(r => [r.id, r.name]))
     const parse = x => { const m = /[\[(]"?([^,"]+)"?,"?([^,")\]]+)/.exec(x); return m ? [m[1], m[2]] : [] }
     const rows = (bk || []).map(b => ({ b, r: parse(b.during) })).filter(x => x.r[0]).sort((a, c) => new Date(c.r[0]) - new Date(a.r[0]))
@@ -120,12 +121,29 @@ export async function renderAdmin(ctx, tab = 'events') {
     const fT = x => new Date(x).toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' })
     const row = ({ b, r: [st, en] }) => `<div class="tl"><time>${fFull(st)}<br>to ${fT(en)}</time><div><b>${esc(rn[b.room_id] || 'Room')}</b> <span class="tag">${esc(b.status)}</span><br>${esc(b.contacts ? b.contacts.first_name + ' ' + b.contacts.last_name : b.title)}<span class="muted small">${b.contacts?.phone ? ' · ' + esc(b.contacts.phone) : ''}${b.contacts?.email ? ' · ' + esc(b.contacts.email) : ''}</span><br><button class="ghost" data-ed="${b.id}">Edit</button> ${b.status === 'confirmed' ? `<button class="ghost" data-cx="${b.id}">Cancel</button> ` : ''}<button class="ghost" data-del="${b.id}">Delete</button></div></div>`
     const up = rows.filter(x => x.b.status === 'confirmed' && new Date(x.r[1]) > now).reverse(), past = rows.filter(x => !up.includes(x))
-    app.innerHTML = head + `<p class="muted">Every room booking, who made it, and when. Edit moves it to another time or room; Cancel frees the slot; Delete removes the record.</p><h2>Upcoming (${up.length})</h2>${up.map(row).join('') || '<div class="card muted">Nothing booked.</div>'}<h2>Past and canceled</h2>${past.slice(0, 80).map(row).join('')}
+    const upH = `<p class="muted">Every room booking, who made it, and when. Edit moves it to another time or room; Cancel frees the slot; Delete removes the record.</p><h2>Upcoming (${up.length})</h2>${up.map(row).join('') || '<div class="card muted">Nothing booked.</div>'}<h2>Past and canceled</h2>${past.slice(0, 80).map(row).join('')}`
+    const pad = n => String(n).padStart(2, '0'), dk = x => new Date(x).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' })
+    if (bk.y == null) { const t = dk(now).split('-'); bk.y = +t[0]; bk.m = +t[1] - 1; bk.day = dk(now) }
+    const COL = ['#c8102e', '#2f3a55', '#2f7a52', '#9a7a2e', '#6b4a9a', '#b8631c']
+    const rc = Object.fromEntries((rooms || []).map((r, k) => [r.id, COL[k % COL.length]]))
+    const byDay = {}; rows.forEach(x => { (byDay[dk(x.r[0])] ||= []).push(x) })
+    const first = new Date(Date.UTC(bk.y, bk.m, 1)), dim = new Date(Date.UTC(bk.y, bk.m + 1, 0)).getUTCDate(), lead = first.getUTCDay()
+    const cells = []; for (let i2 = 0; i2 < lead; i2++) cells.push(null); for (let dd = 1; dd <= dim; dd++) cells.push(`${bk.y}-${pad(bk.m + 1)}-${pad(dd)}`); while (cells.length % 7) cells.push(null)
+    const cellH = k => { if (!k) return '<div class="bc out"></div>'; const list = (byDay[k] || []).filter(x => x.b.status === 'confirmed').sort((p, q) => new Date(p.r[0]) - new Date(q.r[0])); return `<button type="button" class="bc ${k === bk.day ? 'sel' : ''} ${k === dk(now) ? 'tod' : ''}" data-bd="${k}"><span class="bn">${+k.slice(8)}</span>${list.slice(0, 3).map(x => `<span class="bch" style="border-left-color:${rc[x.b.room_id]}">${esc(fT(x.r[0]).replace(':00', '').replace(' ', '').toLowerCase())} ${esc((rn[x.b.room_id] || '').split(' ')[0])}</span>`).join('')}${list.length > 3 ? `<span class="bmore">+${list.length - 3} more</span>` : ''}</button>` }
+    const dayRows = (byDay[bk.day] || []).sort((p, q) => new Date(p.r[0]) - new Date(q.r[0]))
+    const calH = `<div class="bhead"><button type="button" class="ghost" data-bm="-1">‹</button><b>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}</b><button type="button" class="ghost" data-bm="1">›</button><button type="button" class="ghost" data-bm="0">Today</button></div>
+      <p class="blegend">${(rooms || []).map(r => `<span><i style="background:${rc[r.id]}"></i>${esc(r.name)}</span>`).join('')}</p>
+      <div class="bgrid">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(w => `<div class="bw">${w}</div>`).join('')}${cells.map(cellH).join('')}</div>
+      <h2>${new Date(bk.day + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}</h2>${dayRows.map(row).join('') || '<div class="card muted">Nothing booked this day.</div>'}`
+    app.innerHTML = head + `<div class="chips" style="margin:0 0 12px"><button type="button" class="chip ${bk.view === 'cal' ? 'on' : ''}" data-bv="cal">Calendar</button><button type="button" class="chip ${bk.view === 'list' ? 'on' : ''}" data-bv="list">List</button></div>${bk.view === 'cal' ? calH : upH}
       <dialog id="edlg"><form class="pm" id="ef" style="text-align:left"><h2 style="display:block;margin:0 0 8px">Edit booking</h2><input type="hidden" name="id"><label>Room</label><select name="room">${(rooms || []).map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select><label>Date</label><input type="date" name="day" required>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><label>Start</label><div style="display:flex;gap:6px"><select name="h">${[12,1,2,3,4,5,6,7,8,9,10,11].map(h => `<option>${h}</option>`).join('')}</select><select name="mi">${['00','15','30','45'].map(m => `<option>${m}</option>`).join('')}</select><select name="ap"><option>AM</option><option>PM</option></select></div></div><div><label>Length</label><select name="len">${[[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']].map(([m, l]) => `<option value="${m}">${l}</option>`).join('')}</select></div></div>
       <p><button>Save</button> <button type="button" class="ghost" id="ecl">Close</button></p><p id="msg"></p></form></dialog>`
     const dlg = document.getElementById('edlg'), ef = document.getElementById('ef')
     document.getElementById('ecl').onclick = () => dlg.close()
+    document.querySelectorAll('[data-bv]').forEach(x => x.onclick = () => { bk.view = x.dataset.bv; renderAdmin(ctx, 'bookings') })
+    document.querySelectorAll('[data-bm]').forEach(x => x.onclick = () => { const v = +x.dataset.bm; if (!v) { bk.y = null } else { const t = new Date(Date.UTC(bk.y, bk.m + v, 1)); bk.y = t.getUTCFullYear(); bk.m = t.getUTCMonth(); bk.day = `${bk.y}-${pad(bk.m + 1)}-01` } renderAdmin(ctx, 'bookings') })
+    document.querySelectorAll('[data-bd]').forEach(x => x.onclick = () => { bk.day = x.dataset.bd; renderAdmin(ctx, 'bookings') })
     document.querySelectorAll('[data-ed]').forEach(x => x.onclick = () => { const { b, r: [st, en] } = rows.find(y => y.b.id === x.dataset.ed); const loc = chicagoLocal(st); ef.id.value = b.id; ef.room.value = b.room_id; ef.day.value = loc.slice(0, 10); { const H = +loc.slice(11, 13); ef.h.value = String(H % 12 || 12); ef.mi.value = loc.slice(14, 16); ef.ap.value = H >= 12 ? 'PM' : 'AM' } const mins = Math.round((new Date(en) - new Date(st)) / 6e4); ef.len.value = [15, 30, 45, 60, 90, 120, 180, 240].includes(mins) ? mins : 60; document.getElementById('msg').textContent = ''; dlg.showModal() })
     ef.onsubmit = async ev => { ev.preventDefault(); const v = fv(ef); const s = new Date(chicago(`${v.day}T${String((+v.h % 12) + (v.ap === 'PM' ? 12 : 0)).padStart(2, '0')}:${v.mi}`)), e = new Date(s.getTime() + v.len * 6e4)
       const { error } = await sb.from('bookings').update({ room_id: v.room, during: `[${s.toISOString()},${e.toISOString()})`, status: 'confirmed' }).eq('id', v.id)
@@ -170,6 +188,13 @@ export async function renderAdmin(ctx, tab = 'events') {
     return
   }
 
+  if (tab === 'attendance') {
+    const since = new Date(Date.now() - 120 * 864e5).toISOString()
+    const { data } = await sb.from('calendar_attendance').select('google_event_id,title,starts_at,status,contacts(first_name,last_name)').gte('starts_at', since).order('starts_at', { ascending: false }).limit(2000)
+    const g = new Map(); for (const r of data || []) { const e = g.get(r.google_event_id) || { title: r.title, t: r.starts_at, going: [], att: [] }; (r.status === 'attended' ? e.att : e.going).push(r.contacts ? r.contacts.first_name + ' ' + r.contacts.last_name : 'Unknown'); g.set(r.google_event_id, e) }
+    app.innerHTML = head + `<p class="muted">Agents tap "I'm going" or "I attended this" on calendar events. Here is who marked each one, over the last 4 months.</p>${[...g.values()].map(e => `<div class="card"><b>${esc(e.title)}</b> <span class="muted small">${fFull(e.t)}</span><br><span class="tag ok">${e.att.length} attended</span> <span class="tag">${e.going.length} going</span><details style="margin-top:8px"><summary>See names</summary>${e.att.length ? `<p class="small"><b>Attended:</b> ${e.att.sort().map(esc).join(', ')}</p>` : ''}${e.going.length ? `<p class="small"><b>Going:</b> ${e.going.sort().map(esc).join(', ')}</p>` : ''}</details></div>`).join('') || '<div class="card muted">Nobody has marked an event yet.</div>'}`
+    return
+  }
   if (tab === 'announcements') {
     const { data } = await sb.from('announcements').select('*').order('created_at', { ascending: false }).limit(30)
     const now = Date.now()

@@ -93,7 +93,7 @@ async function refresh() {
     ? `<div class="mi"><button type="button" aria-haspopup="true">${t}</button><div class="dd">${kids.map(([a, b, c]) => lk(a, b, c)).join('')}</div></div>`
     : `<div class="mi">${lk(t, h)}</div>`).join('') : `<div class="mi"><a href="#/calendar">Calendar</a></div><div class="mi"><a href="#/events">Events</a></div>`
   const init = me ? ((me.first_name || '?')[0] + (me.last_name || '')[0]).toUpperCase() : ''
-  document.getElementById('tools').innerHTML = `<button class="ibtn" id="sbtn" aria-label="Search">${ic('search')}<span class="sl">Search everything…</span><kbd class="sk">/</kbd></button><div class="trt">` + (me ? `<div class="helpwrap"><button class="ibtn" id="hlp" aria-label="Need help?" aria-haspopup="true">${ic('help')}</button><div class="helpdd" id="hlpd" hidden><b>Need help?</b><a href="tel:+12814080214">Contract hotline<small>281-408-0214</small></a><a href="mailto:it-admin@kwmemorial.com?subject=KW%20Memorial%20Support%20Request">Tech support<small>it-admin@kwmemorial.com</small></a><a href="mailto:compliance@kwmemorial.com">Compliance<small>compliance@kwmemorial.com</small></a><a href="mailto:legal@kwmemorial.com">Legal<small>legal@kwmemorial.com</small></a><a href="mailto:agentservices@kwmemorial.com">Agent services<small>agentservices@kwmemorial.com</small></a><a href="#/help" class="all">All resources</a></div></div>` : '') + (me
+  document.getElementById('tools').innerHTML = `<button class="ibtn" id="sbtn" aria-label="Search">${ic('search')}<span class="sl">Search everything…</span><kbd class="sk">/</kbd></button><div class="trt">` + (me ? `<div class="helpwrap"><button class="ibtn" id="hlp" aria-label="Need help?" aria-haspopup="true">${ic('help')}<span class="hl">Help</span></button><div class="helpdd" id="hlpd" hidden><b>Need help?</b><a href="tel:+12814080214">Contract hotline<small>281-408-0214</small></a><a href="mailto:it-admin@kwmemorial.com?subject=KW%20Memorial%20Support%20Request">Tech support<small>it-admin@kwmemorial.com</small></a><a href="mailto:compliance@kwmemorial.com">Compliance<small>compliance@kwmemorial.com</small></a><a href="mailto:legal@kwmemorial.com">Legal<small>legal@kwmemorial.com</small></a><a href="mailto:agentservices@kwmemorial.com">Agent services<small>agentservices@kwmemorial.com</small></a><a href="#/help" class="all">All resources</a></div></div>` : '') + (me
     ? `<div class="acct"><button class="av" aria-label="Account" aria-haspopup="true">${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="">` : esc(init)}</button><div class="dd"><a href="#/me">My Profile<small>${esc(me.first_name || '')} ${esc(me.last_name || '')}</small></a><a href="#/myevents">My Events</a><a href="#/reserve">Reservations</a><a href="#/settings">Settings</a><a href="#/" id="out">Sign out</a></div></div>`
     : '<a class="btn" href="#/login">Sign in</a>') + '</div>'
   { const h = document.getElementById('hlp'), p = document.getElementById('hlpd'); if (h) { h.onclick = e => { e.stopPropagation(); p.hidden = !p.hidden }; p.addEventListener('click', () => { p.hidden = true }) } }
@@ -183,7 +183,20 @@ async function quickBook() {
     <button>Book it</button> <span id="qbm" class="small"></span></form></section>`
 }
 
+function importantPopup() {
+  let acked = []; try { acked = JSON.parse(localStorage.getItem('annAck') || '[]') } catch { /* private mode */ }
+  const el = document.querySelector('.annc.urgent'); if (!el || acked.includes(el.dataset.ann) || document.getElementById('annpop')) return
+  const id = el.dataset.ann, title = el.querySelector('b').textContent, body = el.querySelector('.at span')?.textContent || '', a = el.querySelector('a.btn')
+  const dlg = document.createElement('dialog'); dlg.id = 'annpop'; dlg.className = 'annpop'
+  dlg.innerHTML = `<div class="annpopin"><span class="pill">Important</span><h2 style="display:block;margin:10px 0 8px">${esc(title)}</h2>${body ? `<p style="margin:0 0 14px">${esc(body)}</p>` : ''}<p style="display:flex;gap:10px;flex-wrap:wrap;margin:0">${a ? `<a class="btn ghost" href="${esc(a.getAttribute('href'))}" ${a.target ? 'target="_blank" rel="noopener"' : ''}>${esc(a.textContent)}</a>` : ''}<button type="button" id="annok">Got it</button></p></div>`
+  document.body.appendChild(dlg)
+  const done = () => { try { localStorage.setItem('annAck', JSON.stringify([...acked, id])) } catch { /* private mode */ } dlg.close(); dlg.remove() }
+  dlg.querySelector('#annok').onclick = done; dlg.querySelector('a.btn')?.addEventListener('click', done); dlg.addEventListener('cancel', done)
+  dlg.showModal()
+}
+
 function wireHome() {
+  importantPopup()
   document.querySelectorAll('[data-annx]').forEach(b => b.addEventListener('click', () => { const g = annDismissed(); g.push(b.dataset.annx); try { localStorage.setItem('annDone', JSON.stringify(g)) } catch { /* private mode */ } b.closest('.annc').remove() }))
   const f = document.getElementById('qbf'); if (!f) return
   const sel = f.room, len = f.len; const sync = () => { const m = +sel.selectedOptions[0].dataset.m; if ([...len.options].some(o => +o.value === m)) len.value = String(m) }; sel.onchange = sync; sync()
@@ -321,6 +334,25 @@ const showEvent = i => {
   dlg.querySelector('#evx').onclick = () => dlg.close()
   dlg.querySelectorAll('a[href^="#/"]').forEach(a => a.addEventListener('click', () => dlg.close()))
   dlg.showModal()
+  if (me && i.kind === 'Calendar' && i.google_event_id && !/^private event/i.test(i.title)) attendBox(dlg, i)
+}
+async function attendBox(dlg, i) {
+  const box = document.createElement('div'); box.className = 'attend'; dlg.querySelector('.evdl').appendChild(box)
+  const draw = async () => {
+    const { data: row } = await sb.from('calendar_attendance').select('id,status').eq('contact_id', me.id).eq('google_event_id', i.google_event_id).maybeSingle()
+    const started = new Date(i.starts_at) <= Date.now()
+    const base = { contact_id: me.id, google_event_id: i.google_event_id, title: i.title, starts_at: i.starts_at }
+    const set = async status => { const { error } = row ? await sb.from('calendar_attendance').update({ status, updated_at: new Date().toISOString() }).eq('id', row.id) : await sb.from('calendar_attendance').insert({ ...base, status }); if (error) alert(error.message); else draw() }
+    const clear = async () => { await sb.from('calendar_attendance').delete().eq('id', row.id); draw() }
+    if (row?.status === 'attended') box.innerHTML = `<span class="ok">✓ You attended this.</span> <button type="button" class="ghost" id="atu">Undo</button>`
+    else if (row && !started) box.innerHTML = `<span class="ok">✓ You're going.</span> <button type="button" class="ghost" id="atu">Undo</button>`
+    else if (row) box.innerHTML = `<button type="button" id="ata">I attended this</button> <button type="button" class="ghost" id="atu">I didn't go</button>`
+    else box.innerHTML = started ? `<button type="button" id="ata">I attended this</button>` : `<button type="button" id="atg">I'm going</button>`
+    box.querySelector('#atg')?.addEventListener('click', () => set('going'))
+    box.querySelector('#ata')?.addEventListener('click', () => set('attended'))
+    box.querySelector('#atu')?.addEventListener('click', clear)
+  }
+  draw()
 }
 const calState = { view: 'list', y: null, m: null, f: '', q: '', sel: null }
 const CLS = /class|training|workshop|orientation|clinic|risk management|breakthrough|📌|mastermind|compliance|contract|lunch|certification|coaching|webinar|course/i
@@ -389,7 +421,7 @@ const routes = {
     const since = new Date(Date.now() - 62 * 864e5).toISOString()
     const [{ data: ev }, { data: cal }] = await Promise.all([
       sb.from('events').select('id,slug,title,description,starts_at,ends_at,location').gte('ends_at', since).order('starts_at').limit(500),
-      (me || PREVIEW) ? sb.from('calendar_events').select('id,title,description,starts_at,ends_at,location,url').gte('ends_at', since).order('starts_at').limit(1000) : Promise.resolve({ data: [] }),
+      (me || PREVIEW) ? sb.from('calendar_events').select('id,google_event_id,title,description,starts_at,ends_at,location,url').gte('ends_at', since).order('starts_at').limit(1000) : Promise.resolve({ data: [] }),
     ])
     const evKeys = new Set((ev || []).map(e => new Date(e.starts_at).getTime() + '|' + (e.location || '').toLowerCase()))
     const items = [...(ev || []).map(e => ({ ...e, href: `#/event/${e.slug}`, kind: 'Event' })),
