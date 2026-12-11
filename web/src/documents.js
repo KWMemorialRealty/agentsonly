@@ -4,7 +4,7 @@ const clean = s => String(s).normalize('NFKD').replace(/[^\w.\- ]+/g, '').replac
 const icon = d => { const t = (d.mime || d.storage_path || d.external_url || '').toLowerCase(); return /pdf/.test(t) ? '📄' : /sheet|excel|xls|csv/.test(t) ? '📊' : /word|doc/.test(t) ? '📝' : /presentation|ppt/.test(t) ? '📽️' : /image|png|jpe?g|svg/.test(t) ? '🖼️' : d.external_url && /folder/.test(d.external_url) ? '📁' : '📎' }
 const st = { q: '', f: '' }
 
-export async function renderDocuments(c) {
+export async function renderDocuments(c, head = '') {
   const { sb, app, esc, me, need } = c
   if (!need()) return
   const isAdm = me ? (await sb.rpc('is_admin')).data : false
@@ -25,7 +25,7 @@ export async function renderDocuments(c) {
     document.querySelectorAll('[data-fc]').forEach(b => b.classList.toggle('on', b.dataset.fc === st.f))
   }
   const opts = sel => `<option value="">Unfiled</option>${folders.map(f => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}`
-  app.innerHTML = `<div class="ph"><div><h1>Market Center Documents</h1><p class="sub">Policies, contracts, forms and logos.</p></div></div>
+  app.innerHTML = `${head || '<div class="ph"><div><h1>Market Center Documents</h1><p class="sub">Policies, contracts, forms and logos.</p></div></div>'}
     <div class="noprint" style="margin:0 0 10px"><input id="dq" type="search" placeholder="Search documents" value="${esc(st.q)}" aria-label="Search documents" style="max-width:420px;width:100%"></div>
     <div class="chips noprint"><button class="chip" data-fc="">All</button>${folders.map(f => `<button class="chip" data-fc="${f.id}">${esc(f.name)}</button>`).join('')}</div>
     ${isAdm ? `<div class="card noprint" id="up" style="margin:14px 0"><h3 style="margin-top:0">Add documents</h3>
@@ -51,11 +51,11 @@ export async function renderDocuments(c) {
       const { error } = await sb.from('documents').delete().eq('id', x.id); if (error) return alert(error.message); await load(); draw()
     } else if (t.dataset.rf) {
       const f = folders.find(y => y.id === t.dataset.rf), n = prompt('Folder name', f.name); if (!n || n.trim() === f.name) return
-      const { error } = await sb.from('doc_folders').update({ name: n.trim() }).eq('id', f.id); error ? alert(error.message) : renderDocuments(c)
+      const { error } = await sb.from('doc_folders').update({ name: n.trim() }).eq('id', f.id); error ? alert(error.message) : renderDocuments(c, head)
     } else if (t.dataset.df) {
       const f = folders.find(y => y.id === t.dataset.df), n = docs.filter(x => x.folder_id === f.id).length
       if (!confirm(`Delete the folder “${f.name}”? ${n ? `Its ${n} document${n === 1 ? '' : 's'} will move to Unfiled.` : ''}`)) return
-      const { error } = await sb.from('doc_folders').delete().eq('id', f.id); error ? alert(error.message) : renderDocuments(c)
+      const { error } = await sb.from('doc_folders').delete().eq('id', f.id); error ? alert(error.message) : renderDocuments(c, head)
     }
   }
   if (!isAdm) return
@@ -87,7 +87,7 @@ export async function renderDocuments(c) {
   const drop = document.getElementById('drop')
   drop.ondragover = e => { e.preventDefault(); drop.style.background = '#fff' }; drop.ondragleave = () => { drop.style.background = '' }
   drop.ondrop = e => { e.preventDefault(); drop.style.background = ''; upload(e.dataTransfer.files) }
-  document.getElementById('nf').onclick = async () => { const n = prompt('New folder name'); if (!n?.trim()) return; try { await folderId(n.trim()); renderDocuments(c) } catch (err) { alert(err.message) } }
+  document.getElementById('nf').onclick = async () => { const n = prompt('New folder name'); if (!n?.trim()) return; try { await folderId(n.trim()); renderDocuments(c, head) } catch (err) { alert(err.message) } }
   document.getElementById('nl').onclick = async () => {
     const title = prompt('Title for the link'); if (!title) return; const url = prompt('Link (https://…)'); if (!url || !/^https?:\/\//i.test(url)) return alert('The link must start with https://')
     const { error } = await sb.from('documents').insert({ title: title.trim(), external_url: url.trim(), folder_id: document.getElementById('tf').value || null }); error ? alert(error.message) : (await load(), draw())
