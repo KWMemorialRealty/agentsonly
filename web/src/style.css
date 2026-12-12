@@ -317,3 +317,5 @@ main input,main select,main textarea{font-size:16px}
 
 .drow{align-items:center;gap:14px}.dthumb{flex:0 0 76px;width:76px;height:76px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#f6f6f6;display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}.dthumb img,.dthumb video{width:100%;height:100%;object-fit:cover;object-position:top;display:block}.dthumb .dty{display:flex;flex-direction:column;align-items:center;font-size:26px;line-height:1}.dthumb .dty small{font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--mut);margin-top:4px}.dbtns{display:inline-flex;gap:8px;margin-top:6px;flex-wrap:wrap}.dbtns .btn{font-size:13px;padding:6px 14px;min-height:36px}
 @media(max-width:600px){.dthumb{flex-basis:64px;width:64px;height:64px}}
+
+.dfold .dfold{margin:8px 0 8px 6px;background:#fafafa}.dfold .dfold>summary{font-size:15px}
