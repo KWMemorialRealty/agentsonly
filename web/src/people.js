@@ -76,7 +76,6 @@ export async function renderMe(c) {
   const { data: a } = await sb.from('contacts').select(COLS).eq('id', me.id).maybeSingle()
   const { data: pv } = await sb.from('contact_private').select('*').eq('contact_id', me.id).maybeSingle()
   const hist = await history(sb, me.id, esc)
-  const { data: mopts } = await sb.from('credential_options').select('name').eq('kind', 'market_area').order('name')
   const f = (k, l, ph = '') => `<div><label>${l}</label><input name="${k}" value="${esc(a[k] || '')}" placeholder="${esc(ph)}"></div>`
   const ar = (k, l, ph) => `<div><label>${l} <span class="muted small">(separate with commas)</span></label><input name="${k}" value="${esc(list(a[k]).join(', '))}" placeholder="${esc(ph || '')}"></div>`
   app.innerHTML = `<div class="ph"><div><h1>My Profile</h1><p class="sub">This is your card in the Agent Directory. Keep it current.</p></div><a class="btn ghost" href="#/agents">View directory</a></div>
@@ -88,8 +87,7 @@ export async function renderMe(c) {
       <label>My DISC scores <span class="muted small">(enter the number for each letter, 0 to 100)</span></label><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">${[['d', 'D'], ['i', 'I'], ['s', 'S'], ['c', 'C']].map(([k, l]) => `<div><label style="margin-top:0">${l}</label><input name="disc_${k}" type="number" min="0" max="100" inputmode="numeric" value="${a['disc_' + k] ?? ''}"></div>`).join('')}</div>
       ${ar('languages', 'Languages', 'English, Spanish')}${ar('specialties', 'Specialties', 'First-time buyers, luxury')}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px">${f('city', 'City')}${f('zip', 'Zip code')}</div>
-      <label>Market areas I serve <span class="muted small">(pick all that apply)</span></label><div class="chips">${(mopts || []).map(o => `<label class="chip" style="margin:0"><input type="checkbox" name="ma" value="${esc(o.name)}" style="width:auto;padding:0" ${list(a.market_areas).includes(o.name) ? 'checked' : ''}> ${esc(o.name)}</label>`).join('') || '<span class="muted small">No suggestions yet.</span>'}</div>
-      <label>Other areas I serve <span class="muted small">(type any not listed, separate with commas)</span></label><input name="ma_other" value="${esc(list(a.market_areas).filter(x => !(mopts || []).some(o => o.name === x)).join(', '))}" placeholder="e.g. Katy, Fulshear, Galveston">
+      <label>Market areas I serve <span class="muted small">(type them, separated by commas)</span></label><input name="ma_other" value="${esc(list(a.market_areas).join(', '))}" placeholder="e.g. Katy, Fulshear, Galveston, Memorial, Heights">
       ${SOC.map(([k, l]) => f(k, l + ' link', 'https://…')).join('')}
       <label><input type="checkbox" name="show" style="width:auto" ${a.show_in_directory === false ? '' : 'checked'}> Show my card in the Agent Directory</label>
       ${privateHtml(pv, esc)}
@@ -110,7 +108,7 @@ export async function renderMe(c) {
     ev.preventDefault(); const v = Object.fromEntries(new FormData(ev.target)); const url = s => { s = (s || '').trim(); return !s ? null : /^https?:\/\//i.test(s) ? s : 'https://' + s }
     const sc = k => { const x = parseInt(v['disc_' + k], 10); return Number.isFinite(x) ? Math.max(0, Math.min(100, x)) : null }
     const ds = { d: sc('d'), i: sc('i'), s: sc('s'), c: sc('c') }; const mx = Math.max(...Object.values(ds).map(x => x ?? -1)); const prof = mx < 0 ? null : ['d', 'i', 's', 'c'].filter(k => ds[k] != null && ds[k] >= mx - 5).join('').toUpperCase()
-    const row = { disc_profile: prof, disc_d: ds.d, disc_i: ds.i, disc_s: ds.s, disc_c: ds.c, market_areas: [...new Map([...new FormData(ev.target).getAll('ma'), ...splitCsv(v.ma_other)].map(x => [x.toLowerCase(), x])).values()], phone: v.phone || null, bio: v.bio || null, website: url(v.website), languages: splitCsv(v.languages), specialties: splitCsv(v.specialties), city: v.city || null, zip: v.zip || null, show_in_directory: !!v.show }
+    const row = { disc_profile: prof, disc_d: ds.d, disc_i: ds.i, disc_s: ds.s, disc_c: ds.c, market_areas: [...new Map([...splitCsv(v.ma_other)].map(x => [x.toLowerCase(), x])).values()], phone: v.phone || null, bio: v.bio || null, website: url(v.website), languages: splitCsv(v.languages), specialties: splitCsv(v.specialties), city: v.city || null, zip: v.zip || null, show_in_directory: !!v.show }
     SOC.forEach(([k]) => { row[k] = url(v[k]) })
     const { error } = await sb.from('contacts').update(row).eq('id', me.id); if (error) return msg(error.message, 1)
     const r2 = await savePrivate(sb, me.id, ev.target); r2.error ? msg(r2.error.message, 1) : msg('Saved. Your card is up to date.')
