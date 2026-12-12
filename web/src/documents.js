@@ -4,13 +4,22 @@ const clean = s => String(s).normalize('NFKD').replace(/[^\w.\- ]+/g, '').replac
 const icon = d => { const t = (d.mime || d.storage_path || d.external_url || '').toLowerCase(); return /pdf/.test(t) ? '📄' : /sheet|excel|xls|csv/.test(t) ? '📊' : /word|doc/.test(t) ? '📝' : /presentation|ppt/.test(t) ? '📽️' : /image|png|jpe?g|svg/.test(t) ? '🖼️' : d.external_url && /folder/.test(d.external_url) ? '📁' : '📎' }
 const st = { q: '', f: '' }
 
+// View-only files open inside the site with no download button. (A browser can still save what it displays; this is a convenience, not copy protection.)
+const mimeOf = p => (/\.(pdf)$/i.test(p) ? 'pdf' : /\.(png|jpe?g|gif|webp)$/i.test(p) ? 'img' : /\.(mp4|webm|mov)$/i.test(p) ? 'video' : 'other')
+async function viewOnly(sb, app, esc, title, path) {
+  const { data, error } = await sb.storage.from('documents').createSignedUrl(path, 900)
+  if (error) { app.innerHTML = `<p class="err">Could not open ${esc(title)}.</p>`; return }
+  const k = mimeOf(path), u = data.signedUrl
+  app.innerHTML = `<p><a href="#/documents">← Documents</a></p><div class="ph"><div><h1>${esc(title)}</h1><p class="sub">View only</p></div></div>` + (k === 'pdf' ? `<iframe src="${esc(u)}#toolbar=0&navpanes=0" title="${esc(title)}" style="width:100%;height:82vh;border:1px solid var(--line);border-radius:14px;background:#fff"></iframe>` : k === 'img' ? `<img src="${esc(u)}" alt="${esc(title)}" style="max-width:100%;border-radius:14px" oncontextmenu="return false">` : k === 'video' ? `<video src="${esc(u)}" controls controlsList="nodownload" style="width:100%;border-radius:14px"></video>` : '<div class="card"><b>This file is view-only and cannot be previewed here.</b><p class="muted">Ask the office if you need a copy.</p></div>')
+}
+
 export async function renderDocuments(c, head = '') {
   const { sb, app, esc, me, need } = c
   if (!need()) return
   const isAdm = me ? (await sb.rpc('is_admin')).data : false
   let folders = [], docs = []
   const load = async () => {
-    const [{ data: f }, { data: dd }] = await Promise.all([sb.from('doc_folders').select('id,name,sort_order').order('sort_order').order('name'), sb.from('documents').select('id,folder_id,title,description,storage_path,external_url,size_bytes,mime,created_at').order('title')])
+    const [{ data: f }, { data: dd }] = await Promise.all([sb.from('doc_folders').select('id,name,sort_order').order('sort_order').order('name'), sb.from('documents').select('allow_download,audience,id,folder_id,title,description,storage_path,external_url,size_bytes,mime,created_at').order('title')])
     folders = f || []; docs = dd || []
   }
   await load()
@@ -21,7 +30,7 @@ export async function renderDocuments(c, head = '') {
     const shown = docs.filter(x => (!st.f || x.folder_id === st.f || (st.f === 'none' && !x.folder_id)) && q.every(w => `${x.title} ${x.description || ''} ${fname(x.folder_id)}`.toLowerCase().includes(w)))
     const groups = [...folders.map(f => [f.id, f.name]), ['none', 'Unfiled']].map(([id, name]) => [id, name, shown.filter(x => (x.folder_id || 'none') === id)]).filter(([id, , l]) => l.length || (isAdm && !st.f && !q.length && id !== 'none'))
     document.getElementById('dl').innerHTML = groups.map(([id, name, l]) => `<h2 style="margin-top:26px">${esc(name)}${isAdm && id !== 'none' ? ` <button class="ghost small" data-rf="${id}" style="font-size:12px;padding:4px 10px">Rename</button> <button class="ghost small" data-df="${id}" style="font-size:12px;padding:4px 10px">Delete folder</button>` : ''}</h2>` +
-      (l.map(x => `<div class="tl"><time style="width:36px;font-size:22px">${icon(x)}</time><div style="flex:1"><a href="#" data-open="${x.id}"><b>${esc(x.title)}</b></a>${x.external_url && !x.storage_path ? ' <span class="tag">link</span>' : ''}<br><span class="muted small">${esc(x.description || '')} ${fmtSize(x.size_bytes)}</span>${isAdm ? `<br><button class="ghost" data-ed="${x.id}" style="font-size:12px;padding:4px 10px">Edit</button> <button class="ghost" data-rm="${x.id}" style="font-size:12px;padding:4px 10px">Remove</button>` : ''}</div></div>`).join('') || '<p class="muted small">Nothing in this folder yet.</p>')).join('') || '<p class="muted">No documents match.</p>'
+      (l.map(x => `<div class="tl"><time style="width:36px;font-size:22px">${icon(x)}</time><div style="flex:1"><a href="#" data-open="${x.id}"><b>${esc(x.title)}</b></a>${x.audience === 'admins' ? ' <span class="tag">Admins only</span>' : ''}${x.allow_download === false ? ' <span class="tag">View only</span>' : ''}${x.external_url && !x.storage_path ? ' <span class="tag">link</span>' : ''}<br><span class="muted small">${esc(x.description || '')} ${fmtSize(x.size_bytes)}</span>${isAdm ? `<br><button class="ghost" data-ed="${x.id}" style="font-size:12px;padding:4px 10px">Edit</button> <button class="ghost" data-rm="${x.id}" style="font-size:12px;padding:4px 10px">Remove</button>` : ''}</div></div>`).join('') || '<p class="muted small">Nothing in this folder yet.</p>')).join('') || '<p class="muted">No documents match.</p>'
     document.querySelectorAll('[data-fc]').forEach(b => b.classList.toggle('on', b.dataset.fc === st.f))
   }
   const opts = sel => `<option value="">Unfiled</option>${folders.map(f => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}`
@@ -32,7 +41,7 @@ export async function renderDocuments(c, head = '') {
       <p class="muted small" style="margin-top:0">Drag files here, or choose them. You can also upload a whole folder: each subfolder becomes a folder here. Files up to 50 MB each.</p>
       <div id="drop" style="border:2px dashed var(--hlb);border-radius:14px;padding:22px;text-align:center;background:var(--hl)">Drop files here</div>
       <p style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0 0"><label class="btn ghost" style="margin:0;cursor:pointer">Choose files<input id="pf" type="file" multiple hidden></label><label class="btn ghost" style="margin:0;cursor:pointer">Upload a folder<input id="pd" type="file" webkitdirectory multiple hidden></label><span class="muted small">Put new files in:</span><select id="tf" style="width:auto">${opts('')}</select><button class="ghost" id="nf">New folder</button><button class="ghost" id="nl">Add a link</button></p><p id="dmsg" class="small"></p></div>` : ''}
-    <div id="dl"></div><dialog id="dd"><form class="pm" id="df" style="text-align:left"><h2 style="display:block;margin:0 0 8px">Edit document</h2><input type="hidden" name="id"><label>Title</label><input name="title" required><label>Description</label><input name="description"><label>Folder</label><select name="folder_id"></select><p style="display:flex;gap:10px"><button>Save</button><button type="button" class="ghost" id="dc">Cancel</button></p></form></dialog>`
+    <div id="dl"></div><dialog id="dd"><form class="pm" id="df" style="text-align:left"><h2 style="display:block;margin:0 0 8px">Edit document</h2><input type="hidden" name="id"><label>Title</label><input name="title" required><label>Description</label><input name="description"><label>Folder</label><select name="folder_id"></select><label>Who can see it</label><select name="audience"><option value="agents">All active agents</option><option value="admins">Admins only</option></select><label>Agents can</label><select name="allow_download"><option value="1">View and download</option><option value="0">View only (files stored on the site: PDFs, images, video)</option></select><p style="display:flex;gap:10px"><button>Save</button><button type="button" class="ghost" id="dc">Cancel</button></p></form></dialog>`
   draw()
   const driveLeft = () => docs.filter(x => x.external_url && !x.storage_path && /drive\.google\.com\/file\/d\/|docs\.google\.com\/document\/d\//.test(x.external_url))
   if (isAdm && driveLeft().length) {
@@ -58,10 +67,11 @@ export async function renderDocuments(c, head = '') {
     if (t.dataset.open) {
       e.preventDefault(); const x = docs.find(y => y.id === t.dataset.open)
       if (x.external_url && !x.storage_path) return void window.open(x.external_url, '_blank', 'noopener')
+      if (x.allow_download === false && !isAdm) return void viewOnly(sb, app, esc, x.title, x.storage_path)
       const w = window.open('', '_blank'); const { data, error } = await sb.storage.from('documents').createSignedUrl(x.storage_path, 300)
       if (error) { w?.close(); return alert('Could not open this file: ' + error.message) } w.location = data.signedUrl
     } else if (t.dataset.ed) {
-      const x = docs.find(y => y.id === t.dataset.ed), f = document.getElementById('df'); f.id.value = x.id; f.title.value = x.title; f.description.value = x.description || ''; f.folder_id.innerHTML = opts(x.folder_id); document.getElementById('dd').showModal()
+      const x = docs.find(y => y.id === t.dataset.ed), f = document.getElementById('df'); f.id.value = x.id; f.title.value = x.title; f.description.value = x.description || ''; f.folder_id.innerHTML = opts(x.folder_id); f.audience.value = x.audience || 'agents'; f.allow_download.value = x.allow_download === false ? '0' : '1'; document.getElementById('dd').showModal()
     } else if (t.dataset.rm) {
       const x = docs.find(y => y.id === t.dataset.rm); if (!confirm(`Remove “${x.title}”? ${x.storage_path ? 'The file is deleted and cannot be restored.' : 'Only the link is removed.'}`)) return
       if (x.storage_path) await sb.storage.from('documents').remove([x.storage_path])
@@ -77,7 +87,7 @@ export async function renderDocuments(c, head = '') {
   }
   if (!isAdm) return
   document.getElementById('dc').onclick = () => document.getElementById('dd').close()
-  document.getElementById('df').onsubmit = async e => { e.preventDefault(); const f = e.target; const { error } = await sb.from('documents').update({ title: f.title.value.trim(), description: f.description.value.trim() || null, folder_id: f.folder_id.value || null }).eq('id', f.id.value); if (error) return alert(error.message); document.getElementById('dd').close(); await load(); draw() }
+  document.getElementById('df').onsubmit = async e => { e.preventDefault(); const f = e.target; const { error } = await sb.from('documents').update({ title: f.title.value.trim(), description: f.description.value.trim() || null, folder_id: f.folder_id.value || null, audience: f.audience.value, allow_download: f.allow_download.value === '1' }).eq('id', f.id.value); if (error) return alert(error.message); document.getElementById('dd').close(); await load(); draw() }
   const folderId = async name => {
     let f = folders.find(x => x.name.toLowerCase() === name.toLowerCase()); if (f) return f.id
     const { data, error } = await sb.from('doc_folders').insert({ name, sort_order: folders.length + 1 }).select().single(); if (error) throw error; folders.push(data); return data.id
@@ -116,9 +126,10 @@ export async function renderDoc(c, id) {
   const { sb, app, esc, need } = c
   if (!need()) return
   app.innerHTML = '<p class="muted">Opening the document…</p>'
-  const { data: x } = await sb.from('documents').select('title,storage_path,external_url').eq('id', id).maybeSingle()
+  const { data: x } = await sb.from('documents').select('title,storage_path,external_url,allow_download').eq('id', id).maybeSingle()
   if (!x) { app.innerHTML = '<div class="card"><b>That document is no longer available.</b><p><a href="#/documents"><u>Browse all documents</u></a></p></div>'; return }
   if (x.external_url && !x.storage_path) { location.replace(x.external_url); return }
+  if (x.allow_download === false && !(await sb.rpc('is_admin')).data) return viewOnly(sb, app, esc, x.title, x.storage_path)
   const { data, error } = await sb.storage.from('documents').createSignedUrl(x.storage_path, 300)
   if (error) { app.innerHTML = `<p class="err">Could not open ${esc(x.title)}.</p>`; return }
   location.replace(data.signedUrl)
