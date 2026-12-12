@@ -95,10 +95,17 @@ async function refresh() {
     ? `<div class="mi"><button type="button" aria-haspopup="true">${t}</button><div class="dd">${kids.map(([a, b, c]) => lk(a, b, c)).join('')}</div></div>`
     : `<div class="mi">${lk(t, h)}</div>`).join('') : `<div class="mi"><a href="#/calendar">Calendar</a></div><div class="mi"><a href="#/events">Events</a></div>`
   const init = me ? ((me.first_name || '?')[0] + (me.last_name || '')[0]).toUpperCase() : ''
-  document.getElementById('tools').innerHTML = `<button class="ibtn" id="sbtn" aria-label="Search">${ic('search')}<span class="sl">Search everything…</span><kbd class="sk">/</kbd></button><div class="trt">` + (me ? `<div class="helpwrap"><button class="ibtn" id="hlp" aria-label="Need help?" aria-haspopup="true">${ic('help')}<span class="hl">Help</span></button><div class="helpdd" id="hlpd" hidden><b>Need help?</b><a href="tel:+12814080214">Contract hotline<small>281-408-0214</small></a><a href="mailto:it-admin@kwmemorial.com?subject=KW%20Memorial%20Support%20Request">Tech support<small>it-admin@kwmemorial.com</small></a><a href="mailto:compliance@kwmemorial.com">Compliance<small>compliance@kwmemorial.com</small></a><a href="mailto:legal@kwmemorial.com">Legal<small>legal@kwmemorial.com</small></a><a href="mailto:agentservices@kwmemorial.com">Agent services<small>agentservices@kwmemorial.com</small></a><a href="#/help" class="all">All resources</a></div></div>` : '') + (me
+  document.getElementById('tools').innerHTML = `<button class="ibtn" id="sbtn" aria-label="Search">${ic('search')}<span class="sl">Search everything…</span><kbd class="sk">/</kbd></button><div class="trt">` + (me ? `<div class="helpwrap"><button class="ibtn" id="hlp" aria-label="Need help?" aria-haspopup="true">${ic('help')}<span class="hl">Help</span></button><div class="helpdd" id="hlpd" hidden><b>How can we help?</b><input id="hq" type="search" placeholder="What do you need to do? (book a room, find a form…)" autocomplete="off" aria-label="Search help"><div id="hr" class="hres"></div><div id="hmain"><div class="hh">Common tasks</div><div class="htasks">${HELP_TASKS.slice(0, 8).map(([l, h]) => `<a href="${h}">${l}</a>`).join('')}</div><div class="hh">Talk to a person</div><a href="tel:+12814080214">Contract hotline<small>Call 281-408-0214 for contract questions</small></a><a href="tel:+17134619393">Front desk<small>713-461-9393 · Mon to Fri, 8:30 am to 5:30 pm</small></a><a href="mailto:it-admin@kwmemorial.com?subject=KW%20Memorial%20Support%20Request">Tech support<small>Computer, printer, logins · it-admin@kwmemorial.com</small></a><a href="mailto:compliance@kwmemorial.com">Compliance<small>Contracts and risk · compliance@kwmemorial.com</small></a><a href="mailto:legal@kwmemorial.com">Legal<small>legal@kwmemorial.com</small></a><a href="mailto:agentservices@kwmemorial.com">Agent services<small>agentservices@kwmemorial.com</small></a><a href="https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ2zzVYmXf2nTgqdRmQYOIgjWyE8TE8E6gXoPZk-Ebpj3j3A1wYb-8BXYpPZR4x_8uSxQS91FXtW" target="_blank" rel="noopener">Marketing help with Vanessa<small>Schedule a call with our Virtual Marketing Assistant</small></a><div class="hh">Something not working on this site?</div><a href="#" id="hrep">Report a problem<small>Opens an email to tech support with this page filled in</small></a><a href="#/help" class="all">All resources</a></div></div></div>` : '') + (me
     ? `<div class="acct"><button class="av" aria-label="Account" aria-haspopup="true">${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="">` : esc(init)}</button><div class="dd"><a href="#/me">My Profile<small>${esc(me.first_name || '')} ${esc(me.last_name || '')}</small></a><a href="#/myevents">My Events</a><a href="#/reserve">Reservations</a><a href="#/settings">Settings</a><a href="#/" id="out">Sign out</a></div></div>`
     : '<a class="btn" href="#/login">Sign in</a>') + '</div>'
-  { const h = document.getElementById('hlp'), p = document.getElementById('hlpd'); if (h) { h.onclick = e => { e.stopPropagation(); p.hidden = !p.hidden }; p.addEventListener('click', () => { p.hidden = true }) } }
+  { const h = document.getElementById('hlp'), p = document.getElementById('hlpd')
+    if (h) {
+      h.onclick = e => { e.stopPropagation(); p.hidden = !p.hidden; if (!p.hidden && window.innerWidth > 900) document.getElementById('hq')?.focus() }
+      p.addEventListener('click', e => { if (e.target.closest('a') && e.target.id !== 'hrep') p.hidden = true })
+      const q = document.getElementById('hq'), r = document.getElementById('hr'), mn = document.getElementById('hmain')
+      q.oninput = () => { const s = q.value.trim().toLowerCase(); if (!s) { r.innerHTML = ''; mn.hidden = false; return } mn.hidden = true; const hit = HELP_TASKS.filter(([l, , k]) => `${l} ${k}`.toLowerCase().split(/\W+/).some(w => w.startsWith(s)) || `${l} ${k}`.toLowerCase().includes(s)); r.innerHTML = hit.map(([l, hh]) => `<a href="${hh}">${l}</a>`).join('') || `<p class="muted small" style="padding:8px 4px">Nothing matches. <a href="mailto:agentservices@kwmemorial.com?subject=Question%20about%20Agents%20Only">Ask agent services</a>.</p>` }
+      document.getElementById('hrep').onclick = e => { e.preventDefault(); location.href = 'mailto:it-admin@kwmemorial.com?subject=' + encodeURIComponent('Agents Only problem') + '&body=' + encodeURIComponent('What were you trying to do?\n\n\nWhat happened?\n\n\nPage: ' + location.href + '\nDevice: ' + navigator.userAgent) }
+    } }
   document.getElementById('drawerpn').innerHTML = `<p><a href="#/"><img src="/logo.png" alt="" style="height:44px"></a></p>` + (open ? MENU.map(([t, h, kids]) => kids ? `<details><summary>${t}</summary>${kids.map(([a, b]) => lk(a, b)).join('')}</details>` : `<details open><summary style="list-style:none">${lk(t, h)}</summary></details>`).join('') : '') + (me ? '<details open><summary style="list-style:none"><a href="#/me">My Profile</a></summary></details>' : '<p><a class="btn" href="#/login">Sign in</a></p>')
   const tab = (h, l, i) => `<a href="${h}">${ic(i)}${l}</a>`
   document.getElementById('tabbar').innerHTML = tab('#/', 'Home', 'home') + tab('#/calendar', 'Calendar', 'calendar') + tab('#/agents', 'Directory', 'agents') + tab('#/reserve', 'Reserve', 'reserve') + (open ? '<a href="#/more" id="moretab">' + ic('more') + 'More</a>' : tab('#/login', 'Sign in', 'user'))
@@ -399,6 +406,27 @@ const calState = { view: 'list', y: null, m: null, f: '', q: '', sel: null }
 const CLS = /class|training|workshop|orientation|clinic|risk management|breakthrough|📌|mastermind|compliance|contract|lunch|certification|coaching|webinar|course/i
 const classify = i => i.kind === 'Event' ? 'Classes' : (CLS.test(i.title) || (/tuthill training/i.test(i.location || '') && !/^private event/i.test(i.title))) ? 'Classes' : /committee|connect|council/i.test(i.title) ? 'Committees' : /social|party|wine|happy|holiday|potluck|closed|closure/i.test(i.title) ? 'Social & office' : 'Other'
 
+const HELP_TASKS = [
+  ['Book a conference room', '#/reserve', 'reserve room boardroom podcast property desk booking'],
+  ['See what is on the calendar', '#/calendar', 'calendar class event schedule'],
+  ['Register for an event or class', '#/events', 'rsvp register event class'],
+  ['Find a contract or form', '#/documents', 'contract form document checklist addendum license logo'],
+  ['Find an agent or staff member', '#/agents', 'directory agent staff phone email find'],
+  ['Find a showing agent', '#/showing', 'showing agent show property'],
+  ['Post or host an open house', '#/openhouses', 'open house host exchange post'],
+  ['See off-market listings (Exclusives)', '#/offmarket', 'exclusive off market listing'],
+  ['Take a course', '#/courses', 'course training learn road map 30-60-90 orientation'],
+  ['Watch training videos', '#/videos', 'video training recorded class'],
+  ['Get paid / commission questions', '#/dept/accounting', 'pay commission accounting dues invoice'],
+  ['Compliance and risk', '#/dept/compliance', 'compliance risk legal contract hotline'],
+  ['Fix a tech problem', '#/dept/technology', 'tech printer computer wifi password email command'],
+  ['Marketing and branding', '#/page/marketing-services', 'marketing branding content lab photographer headshot vanessa'],
+  ['3D tours (Matterport)', '#/page/matterport', 'matterport 3d tour'],
+  ['Listing tools', '#/page/listing-tools', 'listing presentation listtrac core powerlister'],
+  ['Preferred partners', '#/partners', 'lender title inspector warranty insurance partner'],
+  ['Office information (wifi, hours, door code)', '#/page/office', 'wifi door code hours office address'],
+  ['Safety resources', '#/page/safety', 'safety'],
+  ['Update my profile', '#/me', 'profile photo bio disc languages']]
 const routes = {
   async home() {
     const { ev, cal } = await upcoming(12)
