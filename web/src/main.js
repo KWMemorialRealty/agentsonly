@@ -48,7 +48,6 @@ const ICON = {
 const sic = (k, c = '') => `<span class="sic ${c}">${ic(k)}</span>`
 const ic = k => `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`
 
-const KWLOGOS = '#/documents'
 // One menu drives the desktop dropdowns, the phone drawer and the page links. [label, href, sub-label?]
 const MENU = [
   ['Departments', null, [
@@ -60,19 +59,19 @@ const MENU = [
   ['Directory', '#/agents', null],
   ['Office Information', null, [
     ['Office Information', '#/page/office'], ['Brokerage Information', '#/page/brokerage'], ['Leadership', '#/page/leadership'], ['Agent Leadership Council', '#/page/alc'],
-    ['Culture', '#/page/culture'], ['KW MAC', '#/page/kwmac'], ['MVVBP', '#/page/mvvbp'], ['KW Logos', KWLOGOS]]],
+    ['Culture', '#/page/culture'], ['KW MAC', '#/page/kwmac'], ['MVVBP', '#/page/mvvbp']]],
   ['Resources', null, [
-    ['All resources', '#/help', 'Everything, by what you need to do'], ['Open House Exchange', '#/openhouses'], ['Showing Agents', '#/showing', 'Find, rate or become a showing agent'], ['Exclusives', '#/offmarket', 'Off-market listings'], ['Courses', '#/courses'], ['Training Videos', '#/videos'],
-    ['Listing Tools', '#/page/listing-tools'], ['Exclusive Resources', '#/page/exclusive-resources'], ['Resource Page', '#/wall'], ['Safety', '#/page/safety'], ['Contract Hotline', 'tel:+12814080214', '281-408-0214'], ['Canva', 'https://canva.kw.com'], ['Road Map', '#/page/roadmap']]],
+    ['All resources', '#/help', 'Everything, by what you need to do'], ['Open House Exchange', '#/openhouses'], ['Showing Agents', '#/showing', 'Find, rate or become a showing agent'], ['Memorial Exclusives', '#/offmarket', 'Off-market listings'], ['Courses', '#/courses'], ['Training Videos', '#/videos'],
+    ['Resource Page', '#/wall'], ['Safety', '#/page/safety'], ['Road Map', '#/page/roadmap']]],
   ['Command', 'https://agent.kw.com', null],
 ]
-const PAGES = { leadership: 'Leadership', culture: 'Culture', kwmac: 'KW MAC', mvvbp: 'MVVBP', roadmap: 'Road Map', 'exclusive-resources': 'Exclusive Resources', 'listing-tools': 'Listing Tools', matterport: '3D Tours', 'marketing-services': 'Marketing + Branding', safety: 'Safety', alc: 'Agent Leadership Council', brokerage: 'Brokerage Information', documents: 'Documents', office: 'Office Information' }
+const PAGES = { leadership: 'Leadership', culture: 'Culture', kwmac: 'KW MAC', mvvbp: 'MVVBP', roadmap: 'Road Map', matterport: '3D Tours', 'marketing-services': 'Marketing + Branding', safety: 'Safety', alc: 'Agent Leadership Council', brokerage: 'Brokerage Information', documents: 'Documents', office: 'Office Information' }
 const isExt = h => /^(https?:|tel:|mailto:)/i.test(h)
 const lk = (t, h, sub) => `<a href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="_blank" rel="noopener"' : ''}>${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</a>`
 
 const TILES = [
   ['Calendar', '#/calendar', 'calendar'], ['Reserve', '#/reserve', 'reserve'], ['Directory', '#/agents', 'agents'], ['Showing Agents', '#/showing', 'agents'], ['Documents', '#/documents', 'doc'],
-  ['Departments', '#/dept', 'office'], ['Office Information', '#/page/office', 'resources'], ['Open Houses', '#/openhouses', 'oh'], ['Exclusives', '#/offmarket', 'exclusives'], ['Courses', '#/courses', 'school'], ['Resources', '#/help', 'help'],
+  ['Departments', '#/dept', 'office'], ['Office Information', '#/page/office', 'resources'], ['Open Houses', '#/openhouses', 'oh'], ['Memorial Exclusives', '#/offmarket', 'exclusives'], ['Courses', '#/courses', 'school'], ['Resources', '#/help', 'help'],
   ['Events', '#/events', 'events'], ['Command', 'https://agent.kw.com', 'command'], ['Preferred Partners', '#/partners', 'handshake'], ['Training Videos', '#/videos', 'play'],
   ['Get Paid', '#/dept/accounting', 'pay'], ['Compliance', '#/dept/compliance', 'shield'], ['Tech Help', '#/dept/technology', 'tech'],
   ['Community', '#/wall/Community and social', 'group'],
@@ -138,8 +137,8 @@ async function upcoming(limit = 40) {
   return { ev: ev || [], cal: tidy }
 }
 
-const DEFAULT_TILES = ['Calendar', 'Reserve', 'Directory', 'Documents', 'Departments', 'Office Information', 'Open Houses', 'Exclusives', 'Courses', 'Resources']
-const tilesGet = () => { try { const v = JSON.parse(localStorage.getItem('tiles') || 'null'); return Array.isArray(v) ? v.map(x => x === 'Agents' ? 'Directory' : x === 'Office' ? 'Office Information' : x === 'Help & resources' ? 'Resources' : x) : DEFAULT_TILES } catch { return DEFAULT_TILES } }
+const DEFAULT_TILES = ['Calendar', 'Reserve', 'Directory', 'Documents', 'Departments', 'Office Information', 'Open Houses', 'Memorial Exclusives', 'Courses', 'Resources']
+const tilesGet = () => { try { const v = JSON.parse(localStorage.getItem('tiles') || 'null'); return Array.isArray(v) ? v.map(x => x === 'Agents' ? 'Directory' : x === 'Office' ? 'Office Information' : x === 'Help & resources' ? 'Resources' : x === 'Exclusives' ? 'Memorial Exclusives' : x) : DEFAULT_TILES } catch { return DEFAULT_TILES } }
 const tilesSet = a => { try { localStorage.setItem('tiles', JSON.stringify(a)) } catch { /* private mode */ } prefsSave() }
 let tileEdit = false
 const welcomed = () => { try { return localStorage.getItem('welcomed') === '1' } catch { return true } }
@@ -415,7 +414,7 @@ const HELP_TASKS = [
   ['Find an agent or staff member', '#/agents', 'directory agent staff phone email find'],
   ['Find a showing agent', '#/showing', 'showing agent show property'],
   ['Post or host an open house', '#/openhouses', 'open house host exchange post'],
-  ['See off-market listings (Exclusives)', '#/offmarket', 'exclusive off market listing'],
+  ['See off-market listings (Memorial Exclusives)', '#/offmarket', 'exclusive off market listing'],
   ['Take a course', '#/courses', 'course training learn road map 30-60-90 orientation'],
   ['Watch training videos', '#/videos', 'video training recorded class'],
   ['Get paid / commission questions', '#/dept/accounting', 'pay commission accounting dues invoice'],
@@ -423,7 +422,6 @@ const HELP_TASKS = [
   ['Fix a tech problem', '#/dept/technology', 'tech printer computer wifi password email command'],
   ['Marketing and branding', '#/page/marketing-services', 'marketing branding content lab photographer headshot vanessa'],
   ['3D tours (Matterport)', '#/page/matterport', 'matterport 3d tour'],
-  ['Listing tools', '#/page/listing-tools', 'listing presentation listtrac core powerlister'],
   ['Preferred partners', '#/partners', 'lender title inspector warranty insurance partner'],
   ['Office information (wifi, hours, door code)', '#/page/office', 'wifi door code hours office address'],
   ['Safety resources', '#/page/safety', 'safety'],
@@ -476,11 +474,11 @@ const routes = {
     const G = [
       ['Get paid', 'doc', [['Commission and transaction forms', '#/dept/accounting'], ['Accounting team', '#/dept/accounting']]],
       ['Find a contract or form', 'doc', [['All documents', '#/documents'], ['Contract hotline', 'tel:+12814080214', '281-408-0214'], ['KW logos', '#/documents']]],
-      ['Market a listing', 'exclusives', [['Marketing + Branding', '#/page/marketing-services'], ['3D tours (Matterport)', '#/page/matterport'], ['Listing tools', '#/page/listing-tools'], ['Canva', 'https://canva.kw.com']]],
+      ['Market a listing', 'exclusives', [['Marketing + Branding', '#/page/marketing-services'], ['3D tours (Matterport)', '#/page/matterport'], ['Canva', 'https://canva.kw.com']]],
       ['Ask compliance or legal', 'shield', [['Risk and compliance', '#/dept/compliance'], ['Email legal', 'mailto:legal@kwmemorial.com', 'legal@kwmemorial.com']]],
       ['Fix a tech problem', 'tech', [['Technology help', '#/dept/technology'], ['Printer and computer support', '#/page/itsupport'], ['KW Command help', 'https://answers.kw.com/hc/en-us']]],
       ['Stay safe', 'shield', [['Safety resources', '#/page/safety']]],
-      ['Grow your business', 'school', [['Courses', '#/courses'], ['Training videos', '#/videos'], ['Exclusive resources', '#/page/exclusive-resources'], ['Preferred partners', '#/partners']]],
+      ['Grow your business', 'school', [['Courses', '#/courses'], ['Training videos', '#/videos'], ['Preferred partners', '#/partners']]],
       ['Meet the team', 'agents', [['Agent directory', '#/agents'], ['Showing agents', '#/showing'], ['Divisions', '#/divisions'], ['Leadership', '#/page/leadership'], ['Agent Leadership Council', '#/page/alc'], ['All departments', '#/dept']]],
       ['About the office', 'office', [['Office information', '#/page/office'], ['Brokerage information', '#/page/brokerage'], ['Culture', '#/page/culture'], ['KW MAC', '#/page/kwmac'], ['Resource page', '#/wall']]],
     ]

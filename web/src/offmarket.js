@@ -106,7 +106,7 @@ export async function renderOffMarket(c, tab = 'posts') {
       wrap.closest('form').onsubmit = submit }
     dlg().showModal()
   }
-  app.innerHTML = `<div class="ph"><div><h1>Off Market</h1><p class="sub">Off-market and coming-soon homes, new listings, price reductions, buyer wants and events. Shared inside KW Memorial first.</p></div>${me ? '<button id="np">+ New post</button>' : ''}</div>
+  app.innerHTML = `<div class="ph"><div><h1>Memorial Exclusives</h1><p class="sub">Off-market and coming-soon homes, new listings, price reductions, buyer wants and events. Shared inside KW Memorial first.</p></div>${me ? '<button id="np">+ New post</button>' : ''}</div>
     <div class="card" style="background:var(--ink);color:#fff;border:0"><b>Agents only. Do not share publicly.</b> Off-market, coming-soon and buyer details stay inside KW Memorial. Never post them to social media or portals, and never include a buyer's name, contact details or financial documents.</div>
     ${!me ? lockedNote('You can browse the board; posting opens after sign-in.') : ''}
     <div class="chips"><a class="chip ${tab === 'posts' ? 'on' : ''}" href="#/offmarket">Posts · ${posts.length}</a>${me ? `<a class="chip ${tab === 'mine' ? 'on' : ''}" href="#/offmarket/mine">My posts · ${mine.length}</a>` : ''}</div><div id="pane"></div><dialog id="dlg"></dialog>`
