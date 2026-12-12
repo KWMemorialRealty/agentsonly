@@ -2,15 +2,51 @@
 const fmtSize = n => !n ? '' : n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'
 const clean = s => String(s).normalize('NFKD').replace(/[^\w.\- ]+/g, '').replace(/\s+/g, ' ').trim() || 'file'
 const icon = d => { const t = (d.mime || d.storage_path || d.external_url || '').toLowerCase(); return /pdf/.test(t) ? '📄' : /sheet|excel|xls|csv/.test(t) ? '📊' : /word|doc/.test(t) ? '📝' : /presentation|ppt/.test(t) ? '📽️' : /image|png|jpe?g|svg/.test(t) ? '🖼️' : d.external_url && /folder/.test(d.external_url) ? '📁' : '📎' }
+const extOf = d => { const m = (d.storage_path || '').match(/\.([A-Za-z0-9]{2,5})$/); return d.external_url && !d.storage_path ? 'LINK' : (m ? m[1].toUpperCase() : 'FILE') }
 const st = { q: '', f: '', open: new Set(), all: null }
 
 // View-only files open inside the site with no download button. (A browser can still save what it displays; this is a convenience, not copy protection.)
 const mimeOf = p => (/\.(pdf)$/i.test(p) ? 'pdf' : /\.(png|jpe?g|gif|webp)$/i.test(p) ? 'img' : /\.(mp4|webm|mov)$/i.test(p) ? 'video' : 'other')
-async function viewOnly(sb, app, esc, title, path) {
+async function viewOnly(sb, app, esc, title, path, canDl = false) {
   const { data, error } = await sb.storage.from('documents').createSignedUrl(path, 900)
   if (error) { app.innerHTML = `<p class="err">Could not open ${esc(title)}.</p>`; return }
   const k = mimeOf(path), u = data.signedUrl
-  app.innerHTML = `<p><a href="#/documents">← Documents</a></p><div class="ph"><div><h1>${esc(title)}</h1><p class="sub">View only</p></div></div>` + (k === 'pdf' ? `<iframe src="${esc(u)}#toolbar=0&navpanes=0" title="${esc(title)}" style="width:100%;height:82vh;border:1px solid var(--line);border-radius:14px;background:#fff"></iframe>` : k === 'img' ? `<img src="${esc(u)}" alt="${esc(title)}" style="max-width:100%;border-radius:14px" oncontextmenu="return false">` : k === 'video' ? `<video src="${esc(u)}" controls controlsList="nodownload" style="width:100%;border-radius:14px"></video>` : '<div class="card"><b>This file is view-only and cannot be previewed here.</b><p class="muted">Ask the office if you need a copy.</p></div>')
+  const dlBtn = canDl ? `<p><button id="vdl">Download</button></p>` : ''
+  const body = k === 'pdf' ? `<iframe src="${esc(u)}${canDl ? '' : '#toolbar=0&navpanes=0'}" title="${esc(title)}" style="width:100%;height:82vh;border:1px solid var(--line);border-radius:14px;background:#fff"></iframe>` : k === 'img' ? `<img src="${esc(u)}" alt="${esc(title)}" style="max-width:100%;border-radius:14px" ${canDl ? '' : 'oncontextmenu="return false"'}>` : k === 'video' ? `<video src="${esc(u)}" controls ${canDl ? '' : 'controlsList="nodownload"'} style="width:100%;border-radius:14px"></video>` : `<div class="card"><b>This kind of file can't be previewed here.</b><p class="muted">${canDl ? 'Use Download to open it on your device.' : 'Ask the office if you need a copy.'}</p></div>`
+  app.innerHTML = `<p><a href="#/documents">← Documents</a></p><div class="ph"><div><h1>${esc(title)}</h1><p class="sub">${canDl ? 'Preview' : 'View only'}</p></div></div>${dlBtn}${body}`
+  if (canDl) document.getElementById('vdl').onclick = () => downloadDoc(sb, path, title)
+}
+async function downloadDoc(sb, path, title) {
+  const ext = (path.match(/\.[A-Za-z0-9]+$/) || [''])[0]
+  const { data, error } = await sb.storage.from('documents').createSignedUrl(path, 300, { download: clean(title) + ext })
+  if (error) return alert('Could not download this file: ' + error.message)
+  const a = document.createElement('a'); a.href = data.signedUrl; document.body.appendChild(a); a.click(); a.remove()
+}
+
+// Thumbnails: images and videos load directly, PDFs draw page one with pdf.js, everything else gets a typed tile.
+const thumbCache = new Map()
+let pdfjs
+const loadPdf = () => pdfjs ||= new Promise((ok, no) => {
+  if (window.pdfjsLib) return ok(window.pdfjsLib)
+  const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'
+  s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; ok(window.pdfjsLib) }; s.onerror = () => no(new Error('pdfjs')); document.head.appendChild(s)
+})
+async function fillThumb(sb, el, x) {
+  if (el.dataset.done) return; el.dataset.done = '1'
+  const k = mimeOf(x.storage_path || ''); if (k === 'other') return
+  try {
+    const { data, error } = await sb.storage.from('documents').createSignedUrl(x.storage_path, 1800); if (error) return
+    const u = data.signedUrl
+    if (k === 'img') el.innerHTML = `<img src="${u}" alt="" loading="lazy">`
+    else if (k === 'video') el.innerHTML = `<video src="${u}#t=0.5" preload="metadata" muted playsinline></video>`
+    else if (k === 'pdf') {
+      if (thumbCache.has(x.id)) { el.innerHTML = `<img src="${thumbCache.get(x.id)}" alt="">`; return }
+      const lib = await loadPdf(), pdf = await lib.getDocument({ url: u }).promise, pg = await pdf.getPage(1), v0 = pg.getViewport({ scale: 1 }), sc = 220 / v0.width, v = pg.getViewport({ scale: sc })
+      const cv = document.createElement('canvas'); cv.width = v.width; cv.height = v.height
+      await pg.render({ canvasContext: cv.getContext('2d'), viewport: v }).promise
+      const url = cv.toDataURL('image/jpeg', 0.7); thumbCache.set(x.id, url); el.innerHTML = `<img src="${url}" alt="">`; pdf.destroy()
+    }
+  } catch { /* keep the typed tile */ }
 }
 
 export async function renderDocuments(c, head = '') {
@@ -25,14 +61,17 @@ export async function renderDocuments(c, head = '') {
   }
   await load()
   const msg = (t, bad) => { const m = document.getElementById('dmsg'); if (m) { m.textContent = t; m.style.color = bad ? 'var(--red)' : 'var(--mut)' } }
+  let io
   const draw = () => {
     const q = st.q.toLowerCase().split(/\s+/).filter(Boolean)
     const fname = id => folders.find(f => f.id === id)?.name || 'Unfiled'
     const shown = docs.filter(x => (!st.f || x.folder_id === st.f || (st.f === 'none' && !x.folder_id)) && q.every(w => `${x.title} ${x.description || ''} ${fname(x.folder_id)}`.toLowerCase().includes(w)))
     const groups = [...folders.map(f => [f.id, f.name]), ['none', 'Unfiled']].map(([id, name]) => [id, name, shown.filter(x => (x.folder_id || 'none') === id)]).filter(([id, , l]) => l.length || (isAdm && !st.f && !q.length && id !== 'none'))
     document.getElementById('dl').innerHTML = groups.map(([id, name, l]) => `<details class="dfold" data-fold="${id}" ${(st.q || st.f || groups.length === 1 || st.open.has(id)) ? 'open' : ''}><summary><span class="dfn">${esc(name)}</span><span class="dfc">${l.length} file${l.length === 1 ? '' : 's'}</span></summary>${isAdm && id !== 'none' ? `<p class="noprint" style="margin:6px 0 10px"><button class="ghost small" data-rf="${id}" style="font-size:12px;padding:4px 10px">Rename folder</button> <button class="ghost small" data-df="${id}" style="font-size:12px;padding:4px 10px">Delete folder</button></p>` : ''}` +
-      (l.map(x => `<div class="tl"><time style="width:36px;font-size:22px">${icon(x)}</time><div style="flex:1"><a href="#" data-open="${x.id}"><b>${esc(x.title)}</b></a>${x.audience === 'admins' ? ' <span class="tag">Admins only</span>' : ''}${x.allow_download === false ? ' <span class="tag">View only</span>' : ''}${x.external_url && !x.storage_path ? ' <span class="tag">link</span>' : ''}<br><span class="muted small">${esc(x.description || '')} ${fmtSize(x.size_bytes)}</span>${isAdm ? `<br><button class="ghost" data-ed="${x.id}" style="font-size:12px;padding:4px 10px">Edit</button> <button class="ghost" data-rm="${x.id}" style="font-size:12px;padding:4px 10px">Remove</button>` : ''}</div></div>`).join('') || '<p class="muted small">Nothing in this folder yet.</p>') + '</details>').join('') || '<p class="muted">No documents match.</p>'
+      (l.map(x => `<div class="tl drow"><a href="#" class="dthumb" data-open="${x.id}" data-th="${x.id}" aria-label="Open ${esc(x.title)}"><span class="dty">${icon(x)}<small>${esc(extOf(x))}</small></span></a><div style="flex:1"><a href="#" data-open="${x.id}"><b>${esc(x.title)}</b></a>${x.audience === 'admins' ? ' <span class="tag">Admins only</span>' : ''}${x.allow_download === false ? ' <span class="tag">View only</span>' : ''}${x.external_url && !x.storage_path ? ' <span class="tag">link</span>' : ''}<br><span class="muted small">${esc(x.description || '')} ${fmtSize(x.size_bytes)}</span><br><span class="dbtns noprint"><a href="#" class="btn ghost" data-open="${x.id}">${x.external_url && !x.storage_path ? 'Open link' : 'View'}</a>${x.storage_path && (x.allow_download !== false || isAdm) ? `<a href="#" class="btn ghost" data-dl="${x.id}">Download</a>` : ''}</span>${isAdm ? ` <button class="ghost" data-ed="${x.id}" style="font-size:12px;padding:4px 10px">Edit</button> <button class="ghost" data-rm="${x.id}" style="font-size:12px;padding:4px 10px">Remove</button>` : ''}</div></div>`).join('') || '<p class="muted small">Nothing in this folder yet.</p>') + '</details>').join('') || '<p class="muted">No documents match.</p>'
     document.querySelectorAll('[data-fc]').forEach(b => b.classList.toggle('on', b.dataset.fc === st.f))
+    if (!io) io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) { io.unobserve(en.target); const x = docs.find(y => y.id === en.target.dataset.th); if (x && x.storage_path) fillThumb(sb, en.target, x) } }), { rootMargin: '200px' })
+    document.querySelectorAll('[data-th]').forEach(el => io.observe(el))
   }
   const opts = sel => `<option value="">Unfiled</option>${folders.map(f => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}`
   app.innerHTML = `${head || '<div class="ph"><div><h1>Market Center Documents</h1><p class="sub">Policies, contracts, forms and logos.</p></div></div>'}
@@ -68,13 +107,12 @@ export async function renderDocuments(c, head = '') {
   document.getElementById('dq').oninput = e => { st.q = e.target.value; draw() }
   document.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => { st.f = b.dataset.fc; draw() })
   app.onclick = async e => {
-    const t = e.target.closest('[data-open],[data-ed],[data-rm],[data-rf],[data-df]'); if (!t) return
+    const t = e.target.closest('[data-open],[data-dl],[data-ed],[data-rm],[data-rf],[data-df]'); if (!t) return
+    if (t.dataset.dl) { e.preventDefault(); const x = docs.find(y => y.id === t.dataset.dl); return void downloadDoc(sb, x.storage_path, x.title) }
     if (t.dataset.open) {
       e.preventDefault(); const x = docs.find(y => y.id === t.dataset.open)
       if (x.external_url && !x.storage_path) return void window.open(x.external_url, '_blank', 'noopener')
-      if (x.allow_download === false && !isAdm) return void viewOnly(sb, app, esc, x.title, x.storage_path)
-      const w = window.open('', '_blank'); const { data, error } = await sb.storage.from('documents').createSignedUrl(x.storage_path, 300)
-      if (error) { w?.close(); return alert('Could not open this file: ' + error.message) } w.location = data.signedUrl
+      return void viewOnly(sb, app, esc, x.title, x.storage_path, x.allow_download !== false || isAdm)
     } else if (t.dataset.ed) {
       const x = docs.find(y => y.id === t.dataset.ed), f = document.getElementById('df'); f.id.value = x.id; f.title.value = x.title; f.description.value = x.description || ''; f.folder_id.innerHTML = opts(x.folder_id); f.audience.value = x.audience || 'agents'; f.allow_download.value = x.allow_download === false ? '0' : '1'; document.getElementById('dd').showModal()
     } else if (t.dataset.rm) {
