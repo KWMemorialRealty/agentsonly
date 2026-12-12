@@ -32,7 +32,7 @@ export async function renderExchange(c, tab = 'board') {
   const byL = {}; (slots || []).forEach(s => (byL[s.listing_id] ||= []).push(s))
   const live = (listings || []).filter(l => (byL[l.id] || []).some(s => new Date(s.ends_at) > now))
   const canManage = l => me && (l.contact_id === me.id || (appr || []).some(a => a.listing_id === l.id && a.contact_id === me.id) || c.isAdmin)
-  const f = { type: '', city: '', zip: '', day: '', band: '', vac: '', gate: '', st: 'all' }
+  const f = { view: 'list', type: '', city: '', zip: '', day: '', band: '', vac: '', gate: '', st: 'all' }
   const needsHost = l => (byL[l.id] || []).filter(s => s.status === 'open' && new Date(s.ends_at) > now).length
   const filt = l => {
     const sl = byL[l.id] || []
@@ -82,7 +82,8 @@ export async function renderExchange(c, tab = 'board') {
     const cnt = { all: live.length, needs: live.filter(needsHost).length, pending: live.filter(l => (byL[l.id] || []).some(s => s.request_count > 0 && s.status === 'open')).length }
     return `<div class="bar noprint" style="align-items:end">${[['ftype', 'Property type', ['For Sale', 'For Rent']], ['fcity', 'City', uniq(live.map(l => l.city))], ['fzip', 'ZIP Code', uniq(live.map(l => l.zip))], ['fday', 'Day of the week', DAYS.slice(1).concat(DAYS[0])], ['fband', 'Price', (f.type === 'For Rent' ? RENT : f.type === 'For Sale' ? SALE : [...SALE, ...RENT]).map(b => b[0])], ['fvac', 'Vacancy', ['Occupied', 'Vacant']], ['fgate', 'Gated', ['No', 'Yes']]].map(([i, l, a]) => `<div style="flex:1;min-width:130px">${sel(i, l, a)}</div>`).join('')}<button class="ghost" id="clr">Clear filters</button></div>
       <div class="chips">${[['all', 'All', cnt.all], ['needs', 'Needs host', cnt.needs], ['pending', 'Pending', cnt.pending], ['mine', 'Mine', '']].map(([k, l, n]) => `<button class="chip ${f.st === k ? 'on' : ''}" data-st="${k}">${l}${n !== '' ? ' · ' + n : ''}</button>`).join('')}</div>
-      <p class="muted small">${rows.length} listing${rows.length === 1 ? '' : 's'}</p>${rows.map(card).join('') || '<p class="muted">Nothing matches. Clear a filter or post an open house.</p>'}`
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0"><p class="muted small" style="margin:0">${rows.length} listing${rows.length === 1 ? '' : 's'}</p><span class="chips" style="margin-left:auto"><button class="chip ${f.view === 'list' ? 'on' : ''}" data-view="list">List</button><button class="chip ${f.view === 'map' ? 'on' : ''}" data-view="map">Map</button></span></div>
+      ${f.view === 'map' ? '<div id="ohmap" class="ohmap" role="region" aria-label="Map of open houses"></div><p class="muted small" id="ohmapnote"></p>' : rows.map(card).join('') || '<p class="muted">Nothing matches. Clear a filter or post an open house.</p>'}`
   }
   const people = () => {
     const rows = (avail || []).filter(a => (!f.acity || a.all_areas || a.cities.includes(f.acity)) && (!f.aarea || a.all_areas || a.zips.includes(f.aarea) || a.cities.includes(f.aarea)) && (!f.aday || a.slots.some(s => s.startsWith(f.aday))))
@@ -92,12 +93,56 @@ export async function renderExchange(c, tab = 'board') {
     return `<div class="bar noprint" style="align-items:end"><div style="flex:1">${sel('acity', 'City', cities)}</div><div style="flex:1">${sel('aarea', 'Service area', areas)}</div><div style="flex:1">${sel('aday', 'Day of the week', DAYS)}</div><button class="ghost" id="clr">Clear filters</button></div>
       <p class="muted small">${rows.length} agent${rows.length === 1 ? '' : 's'}</p>${order.map(g => groups[g].map(a => `<div class="card"><div class="lbl2" style="margin:0 0 6px">${g}</div><b>${esc(a.first_name)} ${esc(a.last_name)}</b> <span class="tag">${a.all_areas ? 'All areas' : [...a.cities, ...a.zips, a.other].filter(Boolean).map(esc).join(', ')}</span><p class="small" style="margin:8px 0">${a.notes ? esc(a.notes) + '<br>' : ''}Email <a href="mailto:${esc(a.email)}">${esc(a.email)}</a> · Phone <a href="tel:${esc(a.phone)}">${esc(a.phone)}</a></p>${me && a.contact_id === me.id ? '<button class="ghost" data-myav>Manage my availability</button>' : ''}</div>`).join('')).join('') || '<p class="muted">No agents have posted availability yet.</p>'}`
   }
+  let leaflet
+  const loadLeaflet = () => leaflet ||= window.L ? Promise.resolve(window.L) : new Promise((ok, no) => {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css)
+    const js = document.createElement('script'); js.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; js.onload = () => ok(window.L); js.onerror = () => no(new Error('Map failed to load')); document.head.appendChild(js)
+  })
+  const geoCache = () => { try { return JSON.parse(localStorage.getItem('oh_geo') || '{}') } catch { return {} } }
+  const geocode = async l => {
+    const key = [l.address, l.city, l.state, l.zip].join('|'), cache = geoCache()
+    if (cache[key]) return cache[key]
+    for (const q of [`${l.address}, ${l.city}, ${l.state} ${l.zip}`, `${l.zip}, USA`]) {
+      try {
+        const r = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(q)}`)).json()
+        if (r[0]) { const p = { lat: +r[0].lat, lng: +r[0].lon }; try { localStorage.setItem('oh_geo', JSON.stringify({ ...geoCache(), [key]: p })) } catch {} return p }
+      } catch {}
+      await new Promise(z => setTimeout(z, 1100))
+    }
+    return null
+  }
+  const drawMap = async rows => {
+    const box = document.getElementById('ohmap'), note = document.getElementById('ohmapnote'); if (!box) return
+    let L; try { L = await loadLeaflet() } catch (e) { box.innerHTML = '<p class="muted" style="padding:20px">The map could not load. Use the List view.</p>'; return }
+    if (!document.getElementById('ohmap')) return
+    const map = L.map(box, { scrollWheelZoom: false }).setView([29.76, -95.37], 10)
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map)
+    const pts = [], todo = []
+    const place = (l, p) => {
+      const up = (byL[l.id] || []).filter(x => new Date(x.ends_at) > now)
+      const html = `<div class="ohpop"><b>${esc(l.address)}</b><br><span class="muted small">${esc(l.city)}, ${esc(l.state)} ${esc(l.zip)}</span><div style="margin:6px 0"><span class="tag">${l.is_rental ? 'For Rent' : 'For Sale'}</span>${l.asking_price != null ? `<span class="tag">$${Number(l.asking_price).toLocaleString()}</span>` : ''}${l.vacancy ? `<span class="tag">${esc(l.vacancy)}</span>` : ''}</div>${up.map(sl => `<div class="small" style="margin:4px 0">${esc(d(sl.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))} · ${esc(fTime(sl.starts_at))}<br><span class="muted">${sl.status === 'confirmed' ? 'Host: ' + esc(sl.host_name || '') : 'Needs a host'}</span>${sl.status !== 'confirmed' && me && cert && l.contact_id !== me.id ? ` <button class="mini" data-claim="${sl.id}">Claim</button>` : ''}</div>`).join('')}<div style="margin-top:8px;display:flex;gap:10px;flex-wrap:wrap">${l.listing_url ? `<a href="${esc(safeUrl(l.listing_url))}" target="_blank" rel="noopener">View listing ↗</a>` : ''}<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${l.address} ${l.city} ${l.state} ${l.zip}`)}" target="_blank" rel="noopener">Directions ↗</a></div></div>`
+      const mk = L.marker([p.lat, p.lng]).addTo(map).bindPopup(html, { minWidth: 220 })
+      mk.on('popupopen', e => e.popup.getElement()?.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => { map.closePopup(); claim(b.dataset.claim) }))
+      pts.push([p.lat, p.lng]); if (pts.length === 1) map.setView(pts[0], 12); else map.fitBounds(pts, { padding: [40, 40], maxZoom: 13 })
+    }
+    for (const l of rows) { if (l.lat != null && l.lng != null) place(l, { lat: l.lat, lng: l.lng }); else todo.push(l) }
+    setTimeout(() => map.invalidateSize(), 200)
+    if (!rows.length) { note.textContent = 'Nothing matches the filters.'; return }
+    for (const l of todo) {
+      if (!document.getElementById('ohmap')) return
+      note.textContent = 'Placing pins…'
+      const p = await geocode(l); if (p) { place(l, p); l.lat = p.lat; l.lng = p.lng; sb.rpc('oh_set_coords', { p_listing: l.id, p_lat: p.lat, p_lng: p.lng }) }
+    }
+    note.textContent = `${pts.length} of ${rows.length} listing${rows.length === 1 ? '' : 's'} shown. Tap a pin for details.`
+  }
   const draw = () => {
     document.getElementById('pane').innerHTML = tab === 'board' ? board() : people()
     const map = { ftype: 'type', fcity: 'city', fzip: 'zip', fday: 'day', fband: 'band', fvac: 'vac', fgate: 'gate', acity: 'acity', aarea: 'aarea', aday: 'aday' }
     Object.entries(map).forEach(([id, k]) => { const e = document.getElementById(id); if (e) { e.value = f[k] || ''; e.onchange = () => { f[k] = e.value; draw() } } })
     document.getElementById('clr').onclick = () => { Object.keys(f).forEach(k => { f[k] = k === 'st' ? 'all' : '' }); draw() }
     document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { f.st = b.dataset.st; draw() })
+    document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { f.view = b.dataset.view; draw() })
+    if (tab === 'board' && f.view === 'map') drawMap(live.filter(filt))
     document.querySelectorAll('[data-claim]').forEach(b => b.onclick = () => claim(b.dataset.claim))
     document.querySelectorAll('[data-wd]').forEach(b => b.onclick = async () => { await sb.rpc('oh_withdraw', { p_request: b.dataset.wd }); renderExchange(c, tab) })
     document.querySelectorAll('[data-manage]').forEach(b => b.onclick = () => manage(b.dataset.manage))
