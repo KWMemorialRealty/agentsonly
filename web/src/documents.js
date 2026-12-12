@@ -14,6 +14,7 @@ async function viewOnly(sb, app, esc, title, path) {
 }
 
 export async function renderDocuments(c, head = '') {
+  { const pq = new URLSearchParams((location.hash.split('?')[1] || '')).get('q'); st.q = pq || '' }
   const { sb, app, esc, me, need } = c
   if (!need()) return
   const isAdm = me ? (await sb.rpc('is_admin')).data : false

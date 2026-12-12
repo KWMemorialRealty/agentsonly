@@ -52,18 +52,18 @@ const KWLOGOS = '#/documents'
 // One menu drives the desktop dropdowns, the phone drawer and the page links. [label, href, sub-label?]
 const MENU = [
   ['Departments', null, [
-    ['All departments', '#/dept', 'Who to ask and everything each offers'], ['Accounting', '#/dept/accounting'], ['Agent Success', '#/dept/agent-success'], ['Luxury', '#/dept/luxury'],
+    ['All departments', '#/dept', 'Who to ask and everything each offers'], ['Accounting', '#/dept/accounting'], ['Agent Success', '#/dept/agent-success'],
     ['Marketing, Events & Operations', '#/dept/marketing'], ['Risk & Compliance', '#/dept/compliance'], ['Technology', '#/dept/technology'], ['Preferred Partners', '#/partners', 'Lenders, title, inspectors and more']]],
+  ['Divisions', null, [['All divisions', '#/divisions', 'Luxury, Commercial, International and more'], ['Luxury', '#/dept/luxury'], ['Commercial', '#/dept/commercial'], ['International', '#/dept/international']]],
   ['Calendar', null, [['Calendar', '#/calendar', 'List, month and print'], ['Events', '#/events', 'Register for classes and events']]],
   ['Reserve', '#/reserve', null],
   ['Documents', '#/documents', null],
   ['Directory', '#/agents', null],
-  ['Showing Agents', '#/showing', null],
   ['Office Information', null, [
     ['Office Information', '#/page/office'], ['Brokerage Information', '#/page/brokerage'], ['Leadership', '#/page/leadership'], ['Agent Leadership Council', '#/page/alc'],
     ['Culture', '#/page/culture'], ['KW MAC', '#/page/kwmac'], ['MVVBP', '#/page/mvvbp'], ['KW Logos', KWLOGOS]]],
   ['Resources', null, [
-    ['All resources', '#/help', 'Everything, by what you need to do'], ['Open House Exchange', '#/openhouses'], ['Exclusives', '#/offmarket', 'Off-market listings'], ['Courses', '#/courses'], ['Training Videos', '#/videos'],
+    ['All resources', '#/help', 'Everything, by what you need to do'], ['Open House Exchange', '#/openhouses'], ['Showing Agents', '#/showing', 'Find, rate or become a showing agent'], ['Exclusives', '#/offmarket', 'Off-market listings'], ['Courses', '#/courses'], ['Training Videos', '#/videos'],
     ['Listing Tools', '#/page/listing-tools'], ['Exclusive Resources', '#/page/exclusive-resources'], ['Resource Page', '#/wall'], ['Safety', '#/page/safety'], ['Contract Hotline', 'tel:+12814080214', '281-408-0214'], ['Canva', 'https://canva.kw.com'], ['Road Map', '#/page/roadmap']]],
   ['Command', 'https://agent.kw.com', null],
 ]
@@ -73,7 +73,7 @@ const lk = (t, h, sub) => `<a href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="
 
 const TILES = [
   ['Calendar', '#/calendar', 'calendar'], ['Reserve', '#/reserve', 'reserve'], ['Directory', '#/agents', 'agents'], ['Showing Agents', '#/showing', 'agents'], ['Documents', '#/documents', 'doc'],
-  ['Departments', '#/dept', 'office'], ['Office Information', '#/page/office', 'resources'], ['Open Houses', '#/openhouses', 'oh'], ['Exclusives', '#/offmarket', 'exclusives'], ['Courses', '#/courses', 'school'], ['Resources', '#/help', 'help'],
+  ['Departments', '#/dept', 'office'], ['Divisions', '#/divisions', 'office'], ['Office Information', '#/page/office', 'resources'], ['Open Houses', '#/openhouses', 'oh'], ['Exclusives', '#/offmarket', 'exclusives'], ['Courses', '#/courses', 'school'], ['Resources', '#/help', 'help'],
   ['Events', '#/events', 'events'], ['Command', 'https://agent.kw.com', 'command'], ['Preferred Partners', '#/partners', 'handshake'], ['Training Videos', '#/videos', 'play'],
   ['Get Paid', '#/dept/accounting', 'pay'], ['Compliance', '#/dept/compliance', 'shield'], ['Tech Help', '#/dept/technology', 'tech'],
   ['Community', '#/wall/Community and social', 'group'],
@@ -95,7 +95,7 @@ async function refresh() {
     ? `<div class="mi"><button type="button" aria-haspopup="true">${t}</button><div class="dd">${kids.map(([a, b, c]) => lk(a, b, c)).join('')}</div></div>`
     : `<div class="mi">${lk(t, h)}</div>`).join('') : `<div class="mi"><a href="#/calendar">Calendar</a></div><div class="mi"><a href="#/events">Events</a></div>`
   const init = me ? ((me.first_name || '?')[0] + (me.last_name || '')[0]).toUpperCase() : ''
-  document.getElementById('tools').innerHTML = `<button class="ibtn" id="sbtn" aria-label="Search">${ic('search')}<span class="sl">Search everything…</span><kbd class="sk">/</kbd></button><div class="trt">` + (me ? `<div class="helpwrap"><button class="ibtn" id="hlp" aria-label="Need help?" aria-haspopup="true">${ic('help')}<span class="hl">Help</span></button><div class="helpdd" id="hlpd" hidden><b>How can we help?</b><input id="hq" type="search" placeholder="What do you need to do? (book a room, find a form…)" autocomplete="off" aria-label="Search help"><div id="hr" class="hres"></div><div id="hmain"><div class="hh">Common tasks</div><div class="htasks">${HELP_TASKS.slice(0, 8).map(([l, h]) => `<a href="${h}">${l}</a>`).join('')}</div><div class="hh">Talk to a person</div><a href="tel:+12814080214">Contract hotline<small>Call 281-408-0214 for contract questions</small></a><a href="tel:+17134619393">Front desk<small>713-461-9393 · Mon to Fri, 8:30 am to 5:30 pm</small></a><a href="mailto:it-admin@kwmemorial.com?subject=KW%20Memorial%20Support%20Request">Tech support<small>Computer, printer, logins · it-admin@kwmemorial.com</small></a><a href="mailto:compliance@kwmemorial.com">Compliance<small>Contracts and risk · compliance@kwmemorial.com</small></a><a href="mailto:legal@kwmemorial.com">Legal<small>legal@kwmemorial.com</small></a><a href="mailto:agentservices@kwmemorial.com">Agent services<small>agentservices@kwmemorial.com</small></a><a href="https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ2zzVYmXf2nTgqdRmQYOIgjWyE8TE8E6gXoPZk-Ebpj3j3A1wYb-8BXYpPZR4x_8uSxQS91FXtW" target="_blank" rel="noopener">Marketing help with Vanessa<small>Schedule a call with our Virtual Marketing Assistant</small></a><div class="hh">Something not working on this site?</div><a href="#" id="hrep">Report a problem<small>Opens an email to tech support with this page filled in</small></a><a href="#/help" class="all">All resources</a></div></div></div>` : '') + (me
+  document.getElementById('tools').innerHTML = `<button class="ibtn" id="sbtn" aria-label="Search">${ic('search')}<span class="sl">Search everything…</span><kbd class="sk">/</kbd></button><div class="trt">` + (me ? `<div class="helpwrap"><button class="ibtn" id="hlp" aria-label="Need help?" aria-haspopup="true">${ic('help')}<span class="hl">Help</span></button><div class="helpdd" id="hlpd" hidden><b>How can we help?</b><input id="hq" type="search" placeholder="Search everything: logos, forms, people, classes…" autocomplete="off" aria-label="Search help"><div id="hr" class="hres"></div><div id="hmain"><div class="hh">Common tasks</div><div class="htasks">${HELP_TASKS.slice(0, 8).map(([l, h]) => `<a href="${h}">${l}</a>`).join('')}</div><div class="hh">Talk to a person</div><a href="tel:+12814080214">Contract hotline<small>Call 281-408-0214 for contract questions</small></a><a href="tel:+17134619393">Front desk<small>713-461-9393 · Mon to Fri, 8:30 am to 5:30 pm</small></a><a href="mailto:it-admin@kwmemorial.com?subject=KW%20Memorial%20Support%20Request">Tech support<small>Computer, printer, logins · it-admin@kwmemorial.com</small></a><a href="mailto:compliance@kwmemorial.com">Compliance<small>Contracts and risk · compliance@kwmemorial.com</small></a><a href="mailto:legal@kwmemorial.com">Legal<small>legal@kwmemorial.com</small></a><a href="mailto:agentservices@kwmemorial.com">Agent services<small>agentservices@kwmemorial.com</small></a><a href="https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ2zzVYmXf2nTgqdRmQYOIgjWyE8TE8E6gXoPZk-Ebpj3j3A1wYb-8BXYpPZR4x_8uSxQS91FXtW" target="_blank" rel="noopener">Marketing help with Vanessa<small>Schedule a call with our Virtual Marketing Assistant</small></a><div class="hh">Something not working on this site?</div><a href="#" id="hrep">Report a problem<small>Opens an email to tech support with this page filled in</small></a><a href="#/help" class="all">All resources</a></div></div></div>` : '') + (me
     ? `<div class="acct"><button class="av" aria-label="Account" aria-haspopup="true">${me.photo_url ? `<img src="${esc(me.photo_url)}" alt="">` : esc(init)}</button><div class="dd"><a href="#/me">My Profile<small>${esc(me.first_name || '')} ${esc(me.last_name || '')}</small></a><a href="#/myevents">My Events</a><a href="#/reserve">Reservations</a><a href="#/settings">Settings</a><a href="#/" id="out">Sign out</a></div></div>`
     : '<a class="btn" href="#/login">Sign in</a>') + '</div>'
   { const h = document.getElementById('hlp'), p = document.getElementById('hlpd')
@@ -103,7 +103,7 @@ async function refresh() {
       h.onclick = e => { e.stopPropagation(); p.hidden = !p.hidden; if (!p.hidden && window.innerWidth > 900) document.getElementById('hq')?.focus() }
       p.addEventListener('click', e => { if (e.target.closest('a') && e.target.id !== 'hrep') p.hidden = true })
       const q = document.getElementById('hq'), r = document.getElementById('hr'), mn = document.getElementById('hmain')
-      q.oninput = () => { const s = q.value.trim().toLowerCase(); if (!s) { r.innerHTML = ''; mn.hidden = false; return } mn.hidden = true; const hit = HELP_TASKS.filter(([l, , k]) => `${l} ${k}`.toLowerCase().split(/\W+/).some(w => w.startsWith(s)) || `${l} ${k}`.toLowerCase().includes(s)); r.innerHTML = hit.map(([l, hh]) => `<a href="${hh}">${l}</a>`).join('') || `<p class="muted small" style="padding:8px 4px">Nothing matches. <a href="mailto:agentservices@kwmemorial.com?subject=Question%20about%20Agents%20Only">Ask agent services</a>.</p>` }
+      let ht; q.oninput = () => { clearTimeout(ht); const s = q.value.trim(); if (!s) { r.innerHTML = ''; mn.hidden = false; return } mn.hidden = true; ht = setTimeout(async () => { const html = await runSearch(s); if (q.value.trim() === s) r.innerHTML = html }, 200) }
       document.getElementById('hrep').onclick = e => { e.preventDefault(); location.href = 'mailto:it-admin@kwmemorial.com?subject=' + encodeURIComponent('Agents Only problem') + '&body=' + encodeURIComponent('What were you trying to do?\n\n\nWhat happened?\n\n\nPage: ' + location.href + '\nDevice: ' + navigator.userAgent) }
     } }
   document.getElementById('drawerpn').innerHTML = `<p><a href="#/"><img src="/logo.png" alt="" style="height:44px"></a></p>` + (open ? MENU.map(([t, h, kids]) => kids ? `<details><summary>${t}</summary>${kids.map(([a, b]) => lk(a, b)).join('')}</details>` : `<details open><summary style="list-style:none">${lk(t, h)}</summary></details>`).join('') : '') + (me ? '<details open><summary style="list-style:none"><a href="#/me">My Profile</a></summary></details>' : '<p><a class="btn" href="#/login">Sign in</a></p>')
@@ -139,7 +139,7 @@ async function upcoming(limit = 40) {
   return { ev: ev || [], cal: tidy }
 }
 
-const DEFAULT_TILES = ['Calendar', 'Reserve', 'Directory', 'Documents', 'Departments', 'Office Information', 'Open Houses', 'Exclusives', 'Courses', 'Resources']
+const DEFAULT_TILES = ['Calendar', 'Reserve', 'Directory', 'Documents', 'Departments', 'Divisions', 'Office Information', 'Open Houses', 'Exclusives', 'Courses', 'Resources']
 const tilesGet = () => { try { const v = JSON.parse(localStorage.getItem('tiles') || 'null'); return Array.isArray(v) ? v.map(x => x === 'Agents' ? 'Directory' : x === 'Office' ? 'Office Information' : x === 'Help & resources' ? 'Resources' : x) : DEFAULT_TILES } catch { return DEFAULT_TILES } }
 const tilesSet = a => { try { localStorage.setItem('tiles', JSON.stringify(a)) } catch { /* private mode */ } prefsSave() }
 let tileEdit = false
@@ -286,9 +286,11 @@ async function runSearch(q) {
     sb.from('courses').select('slug,title').eq('published', true).ilike('title', like).limit(4),
     sb.from('contacts').select('first_name,last_name,job_title,staff_title').eq('show_in_directory', true).or(`first_name.ilike.${like},last_name.ilike.${like}`).limit(5),
   ])
+  const ql = q.toLowerCase(); const tools = HELP_TASKS.filter(([l, , k]) => `${l} ${k}`.toLowerCase().split(/\W+/).some(w => w.startsWith(ql)) || `${l} ${k}`.toLowerCase().includes(ql)).slice(0, 5)
   const sec = (t, items) => items.length ? `<div class="sr"><div class="lbl2">${t}</div>${items.join('')}</div>` : ''
   const a = (h, t, sub, ext) => `<a href="${esc(h)}" ${ext ? 'target="_blank" rel="noopener"' : ''}><b>${esc(t)}</b><span class="muted small"> ${esc(sub || '')}</span></a>`
   const html = [
+    sec('Where to go', tools.map(([l, h]) => a(h, l, ''))),
     sec('Agents', (ppl.data || []).map(p => a('#/agents?q=' + encodeURIComponent(p.first_name + ' ' + p.last_name), p.first_name + ' ' + p.last_name, p.staff_title || p.job_title))),
     sec('Documents', (docs.data || []).map(x => a('#/doc/' + x.id, x.title, x.description))),
     sec('Pages', (pg.data || []).map(x => a('#/page/' + x.slug, x.title))),
@@ -426,6 +428,7 @@ const HELP_TASKS = [
   ['Preferred partners', '#/partners', 'lender title inspector warranty insurance partner'],
   ['Office information (wifi, hours, door code)', '#/page/office', 'wifi door code hours office address'],
   ['Safety resources', '#/page/safety', 'safety'],
+  ['KW logos and brand files', '#/documents?q=logo', 'logo logos brand kw red black white png vector'],
   ['Update my profile', '#/me', 'profile photo bio disc languages']]
 const routes = {
   async home() {
@@ -479,7 +482,7 @@ const routes = {
       ['Fix a tech problem', 'tech', [['Technology help', '#/dept/technology'], ['Printer and computer support', '#/page/itsupport'], ['KW Command help', 'https://answers.kw.com/hc/en-us']]],
       ['Stay safe', 'shield', [['Safety resources', '#/page/safety']]],
       ['Grow your business', 'school', [['Courses', '#/courses'], ['Training videos', '#/videos'], ['Exclusive resources', '#/page/exclusive-resources'], ['Preferred partners', '#/partners']]],
-      ['Meet the team', 'agents', [['Agent directory', '#/agents'], ['Leadership', '#/page/leadership'], ['Agent Leadership Council', '#/page/alc'], ['All departments', '#/dept']]],
+      ['Meet the team', 'agents', [['Agent directory', '#/agents'], ['Showing agents', '#/showing'], ['Divisions', '#/divisions'], ['Leadership', '#/page/leadership'], ['Agent Leadership Council', '#/page/alc'], ['All departments', '#/dept']]],
       ['About the office', 'office', [['Office information', '#/page/office'], ['Brokerage information', '#/page/brokerage'], ['Culture', '#/page/culture'], ['KW MAC', '#/page/kwmac'], ['Resource page', '#/wall']]],
     ]
     app.innerHTML = `<h1>Resources</h1><p class="muted" style="margin:-4px 0 16px">Pick what you need to do. Or <a href="#/" id="hsr"><u>search everything</u></a>.</p><div class="helpgrid">${G.map(([t, i, links]) => `<section class="card help"><h3>${ic(i)}${t}</h3>${links.map(([a, h, s]) => lk(a, h, s)).join('')}</section>`).join('')}</div>`
@@ -727,12 +730,18 @@ const routes = {
   async cardform() { (await import('./cards.js')).renderCardForm(ctx()) },
   async cards() { (await import('./cards.js')).renderCardInbox(ctx()) },
 
+  async divisions() {
+    if (!need()) return
+    const { data } = await sb.from('departments').select('slug,name,blurb').eq('active', true).eq('kind', 'division').order('sort_order')
+    app.innerHTML = `<div class="ph"><div><h1>Divisions</h1><p class="sub">Specialty areas of our market center, each with its own team, tools and training.</p></div></div><div class="grid">${(data || []).map(x => `<a class="card" href="#/dept/${esc(x.slug)}"><b>${esc(x.name)}</b><br><span class="muted small">${esc(x.blurb || '')}</span></a>`).join('')}</div>`
+  },
+
   async dept(slug) {
     if (!need()) return
     const href = u => /^https?:|^tel:|^mailto:/i.test(u || '') ? [esc(u), 'target="_blank" rel="noopener"'] : /^#\//.test(u || '') ? [esc(u), ''] : ['#', '']
     const card = l => { const [h, t] = href(l.url); return `<a class="card" href="${h}" ${t}><b>${esc(l.title)}</b><br><span class="muted small">${esc(l.description || '')}</span></a>` }
     if (!slug) {
-      const { data } = await sb.from('departments').select('slug,name,blurb').eq('active', true).order('sort_order')
+      const { data } = await sb.from('departments').select('slug,name,blurb').eq('active', true).eq('kind', 'department').order('sort_order')
       app.innerHTML = `<div class="ph"><div><h1>Departments</h1><p class="sub">Each department is the one place for who to ask and everything it offers.</p></div></div><div class="grid">${(data || []).map(x => `<a class="card" href="#/dept/${esc(x.slug)}"><b>${esc(x.name)}</b><br><span class="muted small">${esc(x.blurb || '')}</span></a>`).join('')}<a class="card" href="#/page/leadership"><b>Leadership</b><br><span class="muted small">The leadership and support team</span></a><a class="card" href="#/partners"><b>Preferred Partners</b><br><span class="muted small">Lenders, title, inspectors and more</span></a></div>`
       return
     }

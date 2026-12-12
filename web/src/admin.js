@@ -11,6 +11,7 @@ export async function renderAdmin(ctx, tab = 'events') {
   const META = [
     ['agents', 'Directory', 'People', 'Every agent and staff profile. Open one to see the private office record, attendance, notes and history.'],
     ['showing', 'Showing', 'People', 'Showing Agent program: approve applications and add or remove showing agents.'],
+    ['leadership', 'Leadership', 'People', 'Who appears on the Leadership and Support Team page: team, title, one-line description and order.'],
     ...((isSuper || isFull) ? [['dupes', 'Duplicates', 'People', 'Find people who appear twice and merge them into one profile.']] : []),
     ['creds', 'Credentials', 'People', 'Licenses, certifications and designations you track for agents.'],
     ...(isSuper ? [['roles', 'Admins', 'People', 'Choose who is a super user, full admin or content admin.']] : []),
@@ -266,6 +267,34 @@ export async function renderAdmin(ctx, tab = 'events') {
     document.querySelectorAll('[data-pe]').forEach(b => b.onclick = () => { cur = data.find(x => x.slug === b.dataset.pe); document.getElementById('pht').textContent = 'Edit ' + cur.title; f.title.value = cur.title; f.body.value = cur.body; document.getElementById('msg').textContent = ''; dlg.showModal() })
     f.onsubmit = async ev => { ev.preventDefault(); const { error } = await sb.from('site_pages').update({ title: f.title.value, body: f.body.value, updated_at: new Date().toISOString() }).eq('slug', cur.slug); error ? msg(error.message, 1) : (dlg.close(), renderAdmin(ctx, 'pages')) }
     return
+  }
+
+  if (tab === 'leadership') {
+    const { STAFF_GROUPS } = await import('./crm.js')
+    const load = async () => (await sb.from('contacts').select('id,first_name,last_name,staff_group,staff_title,staff_blurb,staff_order,show_in_directory').not('staff_group', 'is', null).order('staff_order')).data || []
+    const draw = async () => {
+      const rows = await load()
+      const people = (await sb.from('contacts').select('id,first_name,last_name').is('staff_group', null).eq('label', 'active_agent').order('last_name').limit(1000)).data || []
+      app.innerHTML = `${head}<p class="muted">This controls the <a href="#/page/leadership"><u>Leadership and Support Team page</u></a>. Choose the team, title and order for each person. Remove takes them off the page only.</p>
+        <div class="card" style="margin-bottom:12px"><b>Add someone</b><div class="bar" style="margin-top:8px"><input id="lp" list="lpl" placeholder="Start typing a name" aria-label="Person to add"><datalist id="lpl">${people.map(p => `<option value="${esc(p.first_name + ' ' + p.last_name)}" data-id="${p.id}">`).join('')}</datalist><select id="lg" aria-label="Team">${STAFF_GROUPS.map(([g]) => `<option>${esc(g)}</option>`).join('')}</select><button id="la">Add to page</button></div><p id="lm" class="small"></p></div>
+        ${STAFF_GROUPS.map(([g]) => { const r = rows.filter(x => x.staff_group === g); return r.length ? `<h2 style="margin:18px 0 6px">${esc(g)}</h2>${r.map(x => `<div class="card" data-id="${x.id}" style="margin-bottom:8px"><div class="bar"><b style="min-width:150px">${esc(x.first_name)} ${esc(x.last_name)}</b><input data-f="staff_title" value="${esc(x.staff_title || '')}" placeholder="Title" aria-label="Title"><select data-f="staff_group" aria-label="Team">${STAFF_GROUPS.map(([k]) => `<option ${k === x.staff_group ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select><input data-f="staff_order" type="number" min="1" value="${x.staff_order ?? 100}" style="max-width:80px" aria-label="Order"></div>${g === 'Leadership' ? `<input data-f="staff_blurb" value="${esc(x.staff_blurb || '')}" placeholder="One-line description" aria-label="Description" style="width:100%;margin-top:6px">` : ''}<div class="bar" style="margin-top:6px"><button data-save>Save</button><button class="ghost" data-rm>Remove from page</button><span class="small muted" data-s></span></div></div>`).join('')}` : '' }).join('')}`
+      const w = app.querySelector('#la')
+      w.onclick = async () => {
+        const nm = document.getElementById('lp').value.trim().toLowerCase(), p = people.find(x => `${x.first_name} ${x.last_name}`.toLowerCase() === nm)
+        if (!p) { document.getElementById('lm').textContent = 'Pick a name from the list.'; return }
+        const { error } = await sb.from('contacts').update({ staff_group: document.getElementById('lg').value, staff_order: 100 }).eq('id', p.id)
+        if (error) { document.getElementById('lm').textContent = 'Could not add: ' + error.message; return } draw()
+      }
+      app.querySelectorAll('[data-id]').forEach(card => {
+        const id = card.dataset.id, st = card.querySelector('[data-s]')
+        card.querySelector('[data-save]').onclick = async () => {
+          const v = {}; card.querySelectorAll('[data-f]').forEach(i => { v[i.dataset.f] = i.value }); v.staff_order = +v.staff_order || 100
+          const { error } = await sb.from('contacts').update(v).eq('id', id); st.textContent = error ? 'Could not save.' : 'Saved'; if (!error) setTimeout(draw, 500)
+        }
+        card.querySelector('[data-rm]').onclick = async () => { const { error } = await sb.from('contacts').update({ staff_group: null }).eq('id', id); if (error) st.textContent = 'Could not remove.'; else draw() }
+      })
+    }
+    return draw()
   }
 
   if (tab === 'showing') { const m = await import('./showing.js'); return m.adminShowing(ctx, head) }
