@@ -131,7 +131,7 @@ export async function renderExchange(c, tab = 'board') {
     for (const l of todo) {
       if (!document.getElementById('ohmap')) return
       note.textContent = 'Placing pins…'
-      const p = await geocode(l); if (p) { place(l, p); l.lat = p.lat; l.lng = p.lng; sb.rpc('oh_set_coords', { p_listing: l.id, p_lat: p.lat, p_lng: p.lng }) }
+      const p = await geocode(l); if (p) { place(l, p); l.lat = p.lat; l.lng = p.lng; await sb.rpc('oh_set_coords', { p_listing: l.id, p_lat: p.lat, p_lng: p.lng }) }
     }
     note.textContent = `${pts.length} of ${rows.length} listing${rows.length === 1 ? '' : 's'} shown. Tap a pin for details.`
   }
