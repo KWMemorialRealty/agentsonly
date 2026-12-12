@@ -29,7 +29,7 @@ export async function renderAdmin(ctx, tab = 'events') {
       <label>Capacity (blank = unlimited)</label><input type="number" name="capacity" min="1"><label>Price in dollars (blank = free)</label><input name="price" inputmode="decimal">
       <label><input type="checkbox" name="waitlist" style="width:auto" checked> Use a waitlist when full</label><label><input type="checkbox" name="rsvp_open" style="width:auto" checked> RSVP is open</label>
       <label><input type="checkbox" name="published" style="width:auto" checked> Published (visible on the site)</label><p><button>Save event</button> <button type="button" class="ghost" id="reset">Clear</button></p><p id="msg"></p></form>
-      <h2>Events</h2>${(data || []).map(e => `<div class="tl"><time>${fFull(e.starts_at)}</time><div><b>${esc(e.title)}</b> <span class="tag">${esc(e.status)}</span><br><button class="ghost" data-edit="${e.id}">Edit</button> <button class="ghost" data-rsvps="${e.id}">RSVPs</button></div></div>`).join('')}<div id="rs"></div>`
+      <h2>Events</h2>${(data || []).map(e => `<div class="tl"><time>${fFull(e.starts_at)}</time><div><b>${esc(e.title)}</b> <span class="tag">${esc(e.status)}</span><br><button class="ghost" data-edit="${e.id}">Edit</button> <button class="ghost" data-rsvps="${e.id}">Check-in</button></div></div>`).join('')}<div id="rs"></div>`
     const form = document.getElementById('f')
     const fill = e => { form.id.value = e?.id || ''; form.title.value = e?.title || ''; form.s.value = e ? chicagoLocal(e.starts_at) : ''; form.e.value = e ? chicagoLocal(e.ends_at) : ''; form.location.value = e?.location || ''; form.description.value = e?.description || ''; form.image_url.value = e?.image_url || ''; form.capacity.value = e?.capacity || ''; form.price.value = e?.price_cents ? (e.price_cents / 100).toFixed(2) : ''; form.waitlist.checked = e ? e.waitlist : true; form.rsvp_open.checked = e ? e.rsvp_open : true; form.published.checked = e ? e.status === 'published' : true; document.getElementById('ft').textContent = e ? 'Edit event' : 'New event'; window.scrollTo(0, 0) }
     document.getElementById('evimg').onchange = async e => { const file = e.target.files[0]; if (!file) return; const im = document.getElementById('imgmsg'); im.textContent = 'Uploading…'
@@ -39,8 +39,38 @@ export async function renderAdmin(ctx, tab = 'events') {
     document.getElementById('reset').onclick = () => fill(null)
     document.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => fill(data.find(x => x.id === b.dataset.edit)))
     document.querySelectorAll('[data-rsvps]').forEach(b => b.onclick = async () => {
-      const { data: r } = await sb.from('event_rsvps').select('first_name,last_name,email,status,guests,checked_in_at').eq('event_id', b.dataset.rsvps).order('created_at')
-      document.getElementById('rs').innerHTML = `<h3>RSVPs (${(r || []).length})</h3>` + ((r || []).map(x => `<div class="tl"><time>${esc(x.status)}</time><div>${esc(x.first_name || '')} ${esc(x.last_name || '')} <span class="muted small">${esc(x.email)}</span></div></div>`).join('') || '<p class="muted">No RSVPs yet.</p>')
+      const eid = b.dataset.rsvps, ev = data.find(x => x.id === eid)
+      const [{ data: r0 }, { data: ppl }] = await Promise.all([
+        sb.from('event_rsvps').select('id,contact_id,first_name,last_name,email,status,guests,checked_in_at').eq('event_id', eid).neq('status', 'canceled').order('last_name'),
+        sb.from('contacts').select('id,first_name,last_name,email').eq('label', 'active_agent').order('last_name').limit(2000)])
+      let rows = r0 || [], q = ''
+      const paint = () => {
+        const going = rows.filter(x => x.status === 'going'), inn = rows.filter(x => x.checked_in_at)
+        const vis = rows.filter(x => !q || `${x.first_name} ${x.last_name} ${x.email}`.toLowerCase().includes(q))
+        document.getElementById('rs').innerHTML = `<div class="card"><h3 style="margin-top:0">Check-in: ${esc(ev?.title || '')}</h3>
+          <p><b>${inn.length}</b> checked in · ${going.length} going${rows.length - going.length ? ` · ${rows.length - going.length} waitlist` : ''}</p>
+          <div class="bar"><input id="rsq" placeholder="Search name or email" value="${esc(q)}"><button class="ghost" id="rsall">Check in everyone going</button></div>
+          <datalist id="rspl">${(ppl || []).map(p => `<option value="${esc(p.first_name)} ${esc(p.last_name)} · ${esc(p.email || '')}">`).join('')}</datalist>
+          <div class="bar"><input id="rsn" list="rspl" placeholder="Walk-up: type an agent's name"><button id="rsadd">Add and check in</button></div>
+          ${vis.map(x => `<label class="tl" style="align-items:center;cursor:pointer"><input type="checkbox" data-ci="${x.id}" ${x.checked_in_at ? 'checked' : ''} style="width:22px;height:22px;flex:none"><div style="flex:1"><b>${esc(x.first_name || '')} ${esc(x.last_name || '')}</b>${x.guests > 1 ? ` <span class="tag">+${x.guests - 1} guest${x.guests > 2 ? 's' : ''}</span>` : ''}${x.status === 'waitlist' ? ' <span class="tag">Waitlist</span>' : ''}<br><span class="muted small">${esc(x.email)}</span></div></label>`).join('') || '<p class="muted">Nobody to show.</p>'}</div>`
+        document.getElementById('rsq').oninput = e => { q = e.target.value.toLowerCase(); paint(); const el = document.getElementById('rsq'); el.focus(); el.setSelectionRange(el.value.length, el.value.length) }
+        document.querySelectorAll('[data-ci]').forEach(c => c.onchange = async () => {
+          const at = c.checked ? new Date().toISOString() : null
+          const { error } = await sb.from('event_rsvps').update({ checked_in_at: at }).eq('id', c.dataset.ci); if (error) { msg(error.message, 1); c.checked = !c.checked; return }
+          rows.find(x => x.id === c.dataset.ci).checked_in_at = at; paint() })
+        document.getElementById('rsall').onclick = async () => {
+          const ids = going.filter(x => !x.checked_in_at).map(x => x.id); if (!ids.length) return
+          const at = new Date().toISOString(); const { error } = await sb.from('event_rsvps').update({ checked_in_at: at }).in('id', ids); if (error) return msg(error.message, 1)
+          rows.forEach(x => { if (ids.includes(x.id)) x.checked_in_at = at }); paint() }
+        document.getElementById('rsadd').onclick = async () => {
+          const v = document.getElementById('rsn').value.trim().toLowerCase(), p = (ppl || []).find(x => `${x.first_name} ${x.last_name} · ${x.email || ''}`.toLowerCase() === v || `${x.first_name} ${x.last_name}`.toLowerCase() === v)
+          if (!p) return msg('Pick an active agent from the list.', 1)
+          const at = new Date().toISOString(), email = (p.email || '').toLowerCase(); if (!email) return msg('That agent has no email on file.', 1)
+          const { data: row, error } = await sb.from('event_rsvps').upsert({ event_id: eid, contact_id: p.id, email, first_name: p.first_name, last_name: p.last_name, status: 'going', guests: 1, checked_in_at: at }, { onConflict: 'event_id,email' }).select('id,contact_id,first_name,last_name,email,status,guests,checked_in_at').single()
+          if (error) return msg(error.message, 1)
+          rows = rows.filter(x => x.id !== row.id).concat(row).sort((a, c) => (a.last_name || '').localeCompare(c.last_name || '')); paint() }
+      }
+      paint(); document.getElementById('rs').scrollIntoView({ behavior: 'smooth' })
     })
     form.onsubmit = async ev => {
       ev.preventDefault(); const f = fv(form)
