@@ -188,8 +188,9 @@ export async function renderAdmin(ctx, tab = 'events') {
   }
 
   if (tab === 'bookings') {
-    const [{ data: rooms }, { data: bks }] = await Promise.all([sb.from('rooms').select('id,name').order('name'), sb.from('bookings').select('id,room_id,contact_id,title,during,status,contacts(first_name,last_name,email,phone)').order('created_at', { ascending: false }).limit(1500)])
+    const [{ data: rooms }, { data: bks }] = await Promise.all([sb.from('rooms').select('id,name,default_minutes').order('name'), sb.from('bookings').select('id,room_id,contact_id,title,during,status,contacts(first_name,last_name,email,phone)').order('created_at', { ascending: false }).limit(1500)])
     const rn = Object.fromEntries((rooms || []).map(r => [r.id, r.name]))
+    const agents = (await sb.from('contacts').select('id,first_name,last_name').eq('label', 'active_agent').order('last_name').limit(2000)).data || []
     const parse = x => { const m = /[\[(]"?([^,"]+)"?,"?([^,")\]]+)/.exec(x); return m ? [m[1], m[2]] : [] }
     const rows = (bks || []).map(b => ({ b, r: parse(b.during) })).filter(x => x.r[0]).sort((a, c) => new Date(c.r[0]) - new Date(a.r[0]))
     const now = new Date()
@@ -210,12 +211,26 @@ export async function renderAdmin(ctx, tab = 'events') {
       <p class="blegend">${(rooms || []).map(r => `<span><i style="background:${rc[r.id]}"></i>${esc(r.name)}</span>`).join('')}</p>
       <div class="bgrid">${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(w => `<div class="bw">${w}</div>`).join('')}${cells.map(cellH).join('')}</div>
       <h2>${new Date(bk.day + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' })}</h2>${dayRows.map(row).join('') || '<div class="card muted">Nothing booked this day.</div>'}`
-    app.innerHTML = head + `<div class="chips" style="margin:0 0 12px"><button type="button" class="chip ${bk.view === 'cal' ? 'on' : ''}" data-bv="cal">Calendar</button><button type="button" class="chip ${bk.view === 'list' ? 'on' : ''}" data-bv="list">List</button></div>${bk.view === 'cal' ? calH : upH}
+    app.innerHTML = head + `<div class="chips" style="margin:0 0 12px"><button type="button" class="chip ${bk.view === 'cal' ? 'on' : ''}" data-bv="cal">Calendar</button><button type="button" class="chip ${bk.view === 'list' ? 'on' : ''}" data-bv="list">List</button><button type="button" id="nbk" style="margin-left:auto">Book a room for an agent</button></div>${bk.view === 'cal' ? calH : upH}
       <dialog id="edlg"><form class="pm" id="ef" style="text-align:left"><h2 style="display:block;margin:0 0 8px">Edit booking</h2><input type="hidden" name="id"><label>Room</label><select name="room">${(rooms || []).map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select><label>Date</label><input type="date" name="day" required>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><label>Start</label><div style="display:flex;gap:6px"><select name="h">${[12,1,2,3,4,5,6,7,8,9,10,11].map(h => `<option>${h}</option>`).join('')}</select><select name="mi">${['00','15','30','45'].map(m => `<option>${m}</option>`).join('')}</select><select name="ap"><option>AM</option><option>PM</option></select></div></div><div><label>Length</label><select name="len">${[[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']].map(([m, l]) => `<option value="${m}">${l}</option>`).join('')}</select></div></div>
-      <p><button>Save</button> <button type="button" class="ghost" id="ecl">Close</button></p><p id="msg"></p></form></dialog>`
+      <p><button>Save</button> <button type="button" class="ghost" id="ecl">Close</button></p><p id="msg"></p></form></dialog>
+      <dialog id="ndlg"><form class="pm" id="nf" style="text-align:left"><h2 style="display:block;margin:0 0 8px">Book a room for an agent</h2><label>Agent</label><input name="who" list="nwl" placeholder="Start typing a name" autocomplete="off" required><datalist id="nwl">${agents.map(p => `<option value="${esc(p.first_name + ' ' + (p.last_name || ''))}">`).join('')}</datalist><label>Room</label><select name="room">${(rooms || []).map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}</select><label>Date</label><input type="date" name="day" required>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><label>Start</label><div style="display:flex;gap:6px"><select name="h">${[12,1,2,3,4,5,6,7,8,9,10,11].map(h => `<option ${h === 9 ? 'selected' : ''}>${h}</option>`).join('')}</select><select name="mi">${['00','15','30','45'].map(m => `<option>${m}</option>`).join('')}</select><select name="ap"><option>AM</option><option>PM</option></select></div></div><div><label>Length</label><select name="len">${[[30, '30 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']].map(([m, l]) => `<option value="${m}" ${m === 60 ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+      <p><button>Book it</button> <button type="button" class="ghost" id="ncl">Close</button></p><p id="nmsg"></p></form></dialog>`
     const dlg = document.getElementById('edlg'), ef = document.getElementById('ef')
     document.getElementById('ecl').onclick = () => dlg.close()
+    const ndlg = document.getElementById('ndlg'), nf = document.getElementById('nf')
+    document.getElementById('nbk').onclick = () => { nf.day.value = dk(new Date()); document.getElementById('nmsg').textContent = ''; ndlg.showModal() }
+    document.getElementById('ncl').onclick = () => ndlg.close()
+    nf.onsubmit = async ev => {
+      ev.preventDefault(); const v = fv(nf), nm = document.getElementById('nmsg'), say = (t, bad) => { nm.textContent = t; nm.className = bad ? 'err' : 'ok' }
+      const who = agents.find(p => `${p.first_name} ${p.last_name || ''}`.trim().toLowerCase() === v.who.trim().toLowerCase()); if (!who) { say('Pick an agent from the list.', true); return }
+      const s = new Date(chicago(`${v.day}T${String((+v.h % 12) + (v.ap === 'PM' ? 12 : 0)).padStart(2, '0')}:${v.mi}`)), e = new Date(s.getTime() + v.len * 6e4)
+      if (s < new Date()) { say('That time has already passed.', true); return }
+      const { error } = await sb.from('bookings').insert({ room_id: v.room, contact_id: who.id, title: `${who.first_name} ${who.last_name || ''}`.trim(), during: `[${s.toISOString()},${e.toISOString()})`, status: 'confirmed' })
+      if (error) say(/overlap|exclusion/i.test(error.message) ? 'That room is already booked for part of that time.' : error.message, true); else { ndlg.close(); bk.day = dk(s); bk.y = null; renderAdmin(ctx, 'bookings') }
+    }
     document.querySelectorAll('[data-bv]').forEach(x => x.onclick = () => { bk.view = x.dataset.bv; renderAdmin(ctx, 'bookings') })
     document.querySelectorAll('[data-bm]').forEach(x => x.onclick = () => { const v = +x.dataset.bm; if (!v) { bk.y = null } else { const t = new Date(Date.UTC(bk.y, bk.m + v, 1)); bk.y = t.getUTCFullYear(); bk.m = t.getUTCMonth(); bk.day = `${bk.y}-${pad(bk.m + 1)}-01` } renderAdmin(ctx, 'bookings') })
     document.querySelectorAll('[data-bd]').forEach(x => x.onclick = () => { bk.day = x.dataset.bd; renderAdmin(ctx, 'bookings') })
