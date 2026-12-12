@@ -64,7 +64,7 @@ function body(kind: string, d: any): string {
     case 'agent_message':
     case 'leadership_message': {
       const html = esc(d.body).replace(/\n/g, '<br>')
-      return p(`<b>${esc(d.sender_name)}</b>${d.sender_title ? ' · ' + esc(d.sender_title) : ''} wrote:`) + `<div style="border-left:4px solid #c8102e;padding:2px 0 2px 14px;margin:0 0 16px">${html}</div>` + p(`<span style="color:#5f6270">Hit reply to answer ${esc(d.sender_name)} directly.</span>`)
+      return p(`<b>${esc(d.sender_name)}</b>${d.sender_title ? ' · ' + esc(d.sender_title) : ''} wrote:`) + `<div style="border-left:4px solid #c8102e;padding:2px 0 2px 14px;margin:0 0 16px">${html}</div>` + ((d.links || []).length ? `<p style="margin:0 0 12px">${(d.links as { label: string; url: string }[]).map((l) => `<a href="${esc(String(l.url).startsWith('#/') ? SITE + '/' + l.url : l.url)}" style="display:inline-block;background:#c8102e;color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:11px 20px;margin:0 6px 8px 0">${esc(l.label)}</a>`).join('')}</p>` : '') + p(`<span style="color:#5f6270">${d.reply_to ? 'Hit reply to respond.' : `Hit reply to answer ${esc(d.sender_name)} directly.`}</span>`)
     }
   }
   return p('You have a new message from KW Memorial Agents Only.')
@@ -109,7 +109,7 @@ async function processOutbox() {
     }
     const cq = cat ? `&c=${cat}` : ''
     const unsub = `${SITE}/#/unsubscribe?t=${pref.unsub_token}${cq}`
-    const person = cat && r.data?.sender_name ? { from: `${String(r.data.sender_name).replace(/[<>"]/g, '')} via KW Memorial <${FROM_ADDR}>`, reply_to: r.data.sender_email } : {}
+    const person = cat && r.data?.sender_name ? { from: `${String(r.data.sender_name).replace(/[<>"]/g, '')} via KW Memorial <${FROM_ADDR}>`, reply_to: r.data.reply_to || r.data.sender_email } : {}
     batch.push({ row: r, payload: { from: FROM, ...person, to: [to], subject, html: page(r.kind, r.data, r.subject, unsub), headers: { 'List-Unsubscribe': `<${FN}?t=${pref.unsub_token}${cq}>, <${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } })
   }
   for (const [why, ids] of Object.entries(skip)) await sb.from('email_outbox').update({ status: 'skipped', error: why }).in('id', ids)

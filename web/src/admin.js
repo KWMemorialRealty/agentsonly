@@ -18,7 +18,7 @@ export async function renderAdmin(ctx, tab = 'events') {
     ['creds', 'Credentials', 'People', 'Licenses, certifications and designations you track for agents.'],
     ...(isSuper ? [['roles', 'Admins', 'People', 'Choose who is a super user, full admin or content admin.'], ['activity', 'Admin activity', 'People', 'History of what every admin changed: who, what, when. Super users only.']] : []),
     ['events', 'Events', 'Events and rooms', 'Create events with RSVPs, capacity and price. Check people in on the day.'],
-    ['message', 'Email all agents', 'People', 'Send an email from you to every active agent who has leadership messages turned on. Replies come to you.'],
+    ['message', 'Email all agents', 'Communicate', 'Send an email from you to every active agent who has leadership messages turned on. Replies come to you.'],
     ['pushevent', 'Put an event on a page', 'Events and rooms', 'If a department or division page does not pick up an event by itself, choose the event and the pages it should appear on.'],
     ['attendance', 'Attendance', 'Events and rooms', 'Confirm who really attended Google Calendar sessions. Saved on each private agent record.'],
     ['bookings', 'Bookings', 'Events and rooms', 'Conference room bookings: see, move or cancel any booking.'],
