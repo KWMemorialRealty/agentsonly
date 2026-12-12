@@ -73,7 +73,7 @@ const lk = (t, h, sub) => `<a href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="
 
 const TILES = [
   ['Calendar', '#/calendar', 'calendar'], ['Reserve', '#/reserve', 'reserve'], ['Directory', '#/agents', 'agents'], ['Showing Agents', '#/showing', 'agents'], ['Documents', '#/documents', 'doc'],
-  ['Departments', '#/dept', 'office'], ['Divisions', '#/divisions', 'office'], ['Office Information', '#/page/office', 'resources'], ['Open Houses', '#/openhouses', 'oh'], ['Exclusives', '#/offmarket', 'exclusives'], ['Courses', '#/courses', 'school'], ['Resources', '#/help', 'help'],
+  ['Departments', '#/dept', 'office'], ['Office Information', '#/page/office', 'resources'], ['Open Houses', '#/openhouses', 'oh'], ['Exclusives', '#/offmarket', 'exclusives'], ['Courses', '#/courses', 'school'], ['Resources', '#/help', 'help'],
   ['Events', '#/events', 'events'], ['Command', 'https://agent.kw.com', 'command'], ['Preferred Partners', '#/partners', 'handshake'], ['Training Videos', '#/videos', 'play'],
   ['Get Paid', '#/dept/accounting', 'pay'], ['Compliance', '#/dept/compliance', 'shield'], ['Tech Help', '#/dept/technology', 'tech'],
   ['Community', '#/wall/Community and social', 'group'],
@@ -139,7 +139,7 @@ async function upcoming(limit = 40) {
   return { ev: ev || [], cal: tidy }
 }
 
-const DEFAULT_TILES = ['Calendar', 'Reserve', 'Directory', 'Documents', 'Departments', 'Divisions', 'Office Information', 'Open Houses', 'Exclusives', 'Courses', 'Resources']
+const DEFAULT_TILES = ['Calendar', 'Reserve', 'Directory', 'Documents', 'Departments', 'Office Information', 'Open Houses', 'Exclusives', 'Courses', 'Resources']
 const tilesGet = () => { try { const v = JSON.parse(localStorage.getItem('tiles') || 'null'); return Array.isArray(v) ? v.map(x => x === 'Agents' ? 'Directory' : x === 'Office' ? 'Office Information' : x === 'Help & resources' ? 'Resources' : x) : DEFAULT_TILES } catch { return DEFAULT_TILES } }
 const tilesSet = a => { try { localStorage.setItem('tiles', JSON.stringify(a)) } catch { /* private mode */ } prefsSave() }
 let tileEdit = false
