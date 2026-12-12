@@ -776,7 +776,11 @@ async function route() {
   const fn = routes[base || 'home'] || routes.home
   const cur = '#/' + (base || '')
   document.querySelectorAll('#tabbar a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === cur))
-  try { await fn(rest.join('/')) } catch (e) { app.innerHTML = `<p class="err">Something went wrong. ${esc(e.message)}</p>` }
+  try { await fn(rest.join('/')) } catch (e) {
+    // A new version was published while this tab was open: load the fresh files once, automatically.
+    if (/dynamically imported module|Importing a module script failed|error loading dynamically/i.test(e.message || '')) { try { if (!sessionStorage.getItem('reloaded_once')) { sessionStorage.setItem('reloaded_once', '1'); return location.reload() } sessionStorage.removeItem('reloaded_once') } catch { return location.reload() } }
+    app.innerHTML = `<p class="err">Something went wrong. ${esc(e.message)} <button class="ghost" onclick="location.reload()">Reload</button></p>`
+  }
   window.scrollTo(0, 0)
 }
 window.addEventListener('hashchange', route)

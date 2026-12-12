@@ -293,3 +293,17 @@ button.grow{background:none;border:0;border-top:1px solid var(--line);font:inher
 .sbody{margin:14px 0 0}.steplinks{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}.steplinks a{display:inline-flex;align-items:center;padding:9px 16px;border:1.5px solid var(--red);border-radius:999px;background:#fff;color:var(--red);font-weight:600;font-size:.92rem;text-decoration:none;line-height:1.2}.steplinks a:hover{background:var(--red);color:#fff}
 .sbody{line-height:1.65;max-width:68ch}.slist{margin:12px 0;padding-left:1.3em;max-width:68ch}.slist li{margin:7px 0;line-height:1.55}.slist li::marker{color:var(--red);font-weight:700}.scall{margin:14px 0;padding:12px 16px;background:#fff6f7;border-left:4px solid var(--red);border-radius:10px;max-width:68ch}
 .ohmap{height:min(70vh,560px);min-height:360px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);box-shadow:var(--sh);margin:8px 0;z-index:0}.ohpop{font:14px/1.4 Inter,system-ui,sans-serif;color:var(--ink)}.ohpop b{font-size:15px}.ohpop .mini{padding:3px 10px;font-size:12px;border-radius:999px}.leaflet-popup-content{margin:12px 14px}
+
+/* mobile polish: filters fold, full-width controls, comfortable tap targets */
+.ohft{display:none}
+@media(max-width:700px){
+.ohft{display:flex;width:100%;justify-content:center;margin:6px 0}
+.ohfl{display:none!important}.ohfl.open{display:grid!important;grid-template-columns:1fr 1fr;gap:10px}.ohfl>*{min-width:0}
+.bar>div{flex:1 1 100%!important}.bar select,.bar input{flex:1 1 100%;max-width:none}
+.bar>button,.bar>.btn{flex:1 1 100%}
+.chips{gap:8px}.chips>span[style*="margin-left:auto"]{margin-left:0!important;width:100%}.chips>span[style*="margin-left:auto"] button{width:100%}
+.chip{min-height:42px;display:inline-flex;align-items:center}
+button.ghost.small,button.small{min-height:38px;padding:8px 14px}
+.linkbtn{min-height:40px;padding:8px 6px}
+main input,main select,main textarea{font-size:16px}
+}
