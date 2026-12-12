@@ -487,7 +487,7 @@ const routes = {
     const shown = TILES.filter(t => tileEdit ? true : (vis.includes(t[0]) && !p.includes(t[0])))
     const editTile = ([t, h, i]) => `<div class="tilewrap"><button type="button" class="tile tsel ${vis.includes(t) ? 'on' : ''}" data-vis="${esc(t)}" aria-pressed="${vis.includes(t)}">${ic(i)}<span>${t}</span><b class="chk">${vis.includes(t) ? '✓' : ''}</b></button></div>`
     app.innerHTML = `<div class="hello"><div class="date">${d(new Date(), { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>${greet()}${me?.first_name ? ', ' + esc(me.first_name) : ''}!</h1></div>
-      ${me || PREVIEW ? `<button type="button" id="gsopen" class="homesearch">${ic('search')}<span>Search anything: forms, hotline, logos, people</span><kbd>/</kbd></button>` : ''}
+      ${me || PREVIEW ? `<button type="button" id="gsopen" class="fakesearch" style="margin:2px 0 16px">${ic('search')}<span>Search anything: forms, hotline, logos, people</span><kbd>/</kbd></button>` : ''}
       ${me && !welcomed() ? `<div class="card welcome"><b>Welcome to Agents Only.</b> Three quick things to try:<ol><li><b>Search</b> for anything from the top of any page, or press <b>/</b>.</li><li>Tap the <b>★</b> on a shortcut to pin it right under the search bar.</li><li>Tap <b>Customize</b> to pick the shortcuts you use.</li></ol><button type="button" id="wdone">Got it</button></div>` : ''}
       ${open ? (me ? '' : '<div class="card"><b>Preview.</b> This is a look at the new agent hub. Real sign-in and personal data are switched on later.</div>') : '<div class="card"><b>Agents:</b> <a href="#/login"><u>sign in</u></a> to open the whole hub. Events below are open to everyone.</div>'}
       ${ann ? `<div class="annwrap">${ann}</div>` : ''}
