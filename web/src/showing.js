@@ -27,7 +27,7 @@ export async function renderShowing(c, tab = 'find') {
   const { sb, app, esc, me, need } = c
   if (!need()) return
   if (!me) return
-  if (!['find', 'map', 'apply'].includes(tab)) tab = 'find'
+  if (!['find', 'map', 'apply', 'how'].includes(tab)) tab = 'find'
   const isAdm = (await sb.rpc('is_admin')).data
   const [{ data: ack }, { data: rules }, { data: myApp }] = await Promise.all([
     sb.from('showing_rules_acks').select('accepted_at').eq('contact_id', me.id).maybeSingle(),
@@ -43,8 +43,9 @@ export async function renderShowing(c, tab = 'find') {
     return
   }
 
-  const nav = `<div class="chips noprint" style="margin:6px 0 16px"><a class="chip ${tab === 'find' ? 'on' : ''}" href="#/showing">Find an agent</a><a class="chip ${tab === 'map' ? 'on' : ''}" href="#/showing/map">By ZIP code (map)</a><a class="chip ${tab === 'apply' ? 'on' : ''}" href="#/showing/apply">${myApp?.status === 'approved' ? 'My showing profile' : 'Become a showing agent'}</a></div>`
+  const nav = `<div class="chips noprint" style="margin:6px 0 16px"><a class="chip ${tab === 'find' ? 'on' : ''}" href="#/showing">Find an agent</a><a class="chip ${tab === 'map' ? 'on' : ''}" href="#/showing/map">By ZIP code (map)</a><a class="chip ${tab === 'how' ? 'on' : ''}" href="#/showing/how">How it works</a><a class="chip ${tab === 'apply' ? 'on' : ''}" href="#/showing/apply">${myApp?.status === 'approved' ? 'My showing profile' : 'Become a showing agent'}</a></div>`
 
+  if (tab === 'how') return howView()
   if (tab === 'apply') return applyView()
 
   const [{ data: ag }, { data: rt }] = await Promise.all([
@@ -112,6 +113,35 @@ export async function renderShowing(c, tab = 'find') {
   const wire = (id, k, ev = 'input') => { document.getElementById(id).addEventListener(ev, e => { f[k] = e.target.value.trim(); draw() }) }
   wire('fq', 'q'); wire('fl', 'lang', 'change'); wire('fa', 'area'); wire('fd', 'disc', 'change'); wire('fs', 'sort', 'change')
   draw()
+
+  async function howView() {
+    const { data: cls } = await sb.from('calendar_events').select('title,starts_at,url').ilike('title', '%showing agent%').gte('ends_at', new Date().toISOString()).order('starts_at').limit(4)
+    app.innerHTML = hdr + nav + `<div class="prose">
+      <h2>What the program is</h2>
+      <p>Showing agents are KW Memorial agents who show properties for another agent's clients. Since the NAR settlement, a showing agent has to work inside the brokerage, so this program keeps it all in house. You can be a <b>lead agent</b> (you hire a showing agent), a <b>showing agent</b> (you take the showings), or both.</p>
+      <h2>If you need a showing agent</h2>
+      <ol>
+        <li><b>Find one</b> on the <a href="#/showing"><u>Find an agent</u></a> tab. Choose by <b>personality</b> (each agent shows their DISC adaptive style), by <b>ZIP code</b> (the map shows where agents live) or by <b>language</b>.</li>
+        <li><b>Check the details</b> on their card: a short intro, their phone number and how they like to be paid (per showing, per door, hourly and so on).</li>
+        <li><b>Reach out</b> with Call, Text, WhatsApp or Email, or share their contact with your client. Messages go straight to the agent's phone or inbox. They are not saved on this site.</li>
+        <li><b>Rate them afterward.</b> Ratings are tied to a specific showing (date and property), so they stay honest. Ratings and comments are visible to everyone.</li>
+      </ol>
+      <h2>If you want to be a showing agent</h2>
+      <ol>
+        <li>Open <a href="#/showing/apply"><u>Become a showing agent</u></a> and enter the kind of pay you work for, plus a short intro.</li>
+        <li>Check off the requirements you have finished. You can apply before finishing them, and the office will reach out once everything is done.</li>
+        <li>Keep your languages and ZIP codes up to date in <a href="#/me"><u>My Profile</u></a> so agents can find you.</li>
+      </ol>
+      <h2>Requirements</h2>
+      <ul>
+        <li><b>Ignite</b> completed.</li>
+        <li><b>DISC profile.</b> Use your <b>adaptive style</b>, the way you act at work, not your natural style. If you don't remember yours, or want to retake it, email Michael Bossart and Melissa will send it to you.</li>
+        <li><b>The Showing Agent class.</b> Michael Bossart and Tanya Blandini teach it every other month. It covers the rules and conditions of the program.</li>
+      </ul>
+      <h2>Upcoming Showing Agent classes</h2>
+      ${(cls || []).length ? (cls || []).map(x => `<p>${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener"><u>${esc(x.title)}</u></a>` : esc(x.title)}<br><span class="muted small">${esc(c.fFull(x.starts_at))}</span></p>`).join('') : '<p class="muted">No class is on the calendar yet. Check the <a href="#/calendar"><u>calendar</u></a> or ask the office.</p>'}
+    </div>`
+  }
 
   async function applyView() {
     const { data: meRow } = await sb.from('contacts').select('certifications,showing_pay,showing_intro').eq('id', me.id).maybeSingle()
