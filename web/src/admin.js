@@ -7,7 +7,7 @@ export async function renderAdmin(ctx, tab = 'events') {
   const { sb, app, esc, me, fFull } = ctx
   const [{ data: isAdm }, { data: isSuper }, { data: isFull }] = await Promise.all([sb.rpc('is_admin'), sb.rpc('is_super_user'), sb.rpc('is_full_admin')])
   if (!me || !isAdm) { app.innerHTML = '<h1>Admin</h1><div class="card">This area is for office admins.</div>'; return }
-  const tabs = [['announcements', 'Announcements'], ['push', 'Notifications'], ['attendance', 'Attendance'], ['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Directory'], ...((isSuper || isFull) ? [['dupes', 'Duplicates']] : []), ['creds', 'Credentials'], ['courses', 'Courses'], ['depts', 'Departments'], ['pages', 'Pages'], ['documents', 'Documents'], ...(isSuper ? [['roles', 'Admins']] : [])]
+  const tabs = [['announcements', 'Announcements'], ['push', 'Notifications'], ['attendance', 'Attendance'], ['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Directory'], ['showing', 'Showing'], ...((isSuper || isFull) ? [['dupes', 'Duplicates']] : []), ['creds', 'Credentials'], ['courses', 'Courses'], ['depts', 'Departments'], ['pages', 'Pages'], ['documents', 'Documents'], ...(isSuper ? [['roles', 'Admins']] : [])]
   const head = `<h1>Admin</h1><div class="chips">${tabs.map(([k, l]) => `<a class="chip ${k === tab ? 'on' : ''}" href="#/admin/${k}">${l}</a>`).join('')}</div>`
   if (tab === 'documents') { const m = await import('./documents.js'); return m.renderDocuments({ ...ctx, need: ctx.need || (() => true) }, head + '<p class="muted">Upload, edit and remove the files agents see under Office, Documents. <a href="#/documents"><u>View as agents see it</u></a></p>') }
   if (tab === 'agent') { const m = await import('./crm.js'); return m.renderAgentRecord(ctx, recId, `<p><a href="#/admin/agents">← All agents</a></p>`) }
@@ -224,6 +224,8 @@ export async function renderAdmin(ctx, tab = 'events') {
     f.onsubmit = async ev => { ev.preventDefault(); const { error } = await sb.from('site_pages').update({ title: f.title.value, body: f.body.value, updated_at: new Date().toISOString() }).eq('slug', cur.slug); error ? msg(error.message, 1) : (dlg.close(), renderAdmin(ctx, 'pages')) }
     return
   }
+
+  if (tab === 'showing') { const m = await import('./showing.js'); return m.adminShowing(ctx, head) }
 
   if (tab === 'attendance') {
     const since = new Date(Date.now() - 120 * 864e5).toISOString()

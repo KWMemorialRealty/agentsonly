@@ -58,6 +58,7 @@ const MENU = [
   ['Reserve', '#/reserve', null],
   ['Documents', '#/documents', null],
   ['Directory', '#/agents', null],
+  ['Showing Agents', '#/showing', null],
   ['Office Information', null, [
     ['Office Information', '#/page/office'], ['Brokerage Information', '#/page/brokerage'], ['Leadership', '#/page/leadership'], ['Agent Leadership Council', '#/page/alc'],
     ['Culture', '#/page/culture'], ['KW MAC', '#/page/kwmac'], ['MVVBP', '#/page/mvvbp'], ['KW Logos', KWLOGOS]]],
@@ -71,7 +72,7 @@ const isExt = h => /^(https?:|tel:|mailto:)/i.test(h)
 const lk = (t, h, sub) => `<a href="${esc(h)}" ${/^https?:/i.test(h) ? 'target="_blank" rel="noopener"' : ''}>${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</a>`
 
 const TILES = [
-  ['Calendar', '#/calendar', 'calendar'], ['Reserve', '#/reserve', 'reserve'], ['Directory', '#/agents', 'agents'], ['Documents', '#/documents', 'doc'],
+  ['Calendar', '#/calendar', 'calendar'], ['Reserve', '#/reserve', 'reserve'], ['Directory', '#/agents', 'agents'], ['Showing Agents', '#/showing', 'agents'], ['Documents', '#/documents', 'doc'],
   ['Departments', '#/dept', 'office'], ['Office Information', '#/page/office', 'resources'], ['Open Houses', '#/openhouses', 'oh'], ['Exclusives', '#/offmarket', 'exclusives'], ['Courses', '#/courses', 'school'], ['Resources', '#/help', 'help'],
   ['Events', '#/events', 'events'], ['Command', 'https://agent.kw.com', 'command'], ['Preferred Partners', '#/partners', 'handshake'], ['Training Videos', '#/videos', 'play'],
   ['Get Paid', '#/dept/accounting', 'pay'], ['Compliance', '#/dept/compliance', 'shield'], ['Tech Help', '#/dept/technology', 'tech'],
@@ -647,6 +648,7 @@ const routes = {
   async admin(tab) { const { renderAdmin } = await import('./admin.js'); return renderAdmin({ sb, app, esc, me, fFull }, tab || 'events') },
 
   async openhouses(tab) { if (me) c0.isAdmin = (await sb.rpc('is_admin')).data; const m = await import('./exchange.js'); return m.renderExchange(ctx(), tab === 'people' ? 'people' : 'board') },
+  async showing(tab) { const m = await import('./showing.js'); return m.renderShowing(ctx(), tab) },
   async offmarket(tab) { const m = await import('./offmarket.js'); return m.renderOffMarket(ctx(), tab === 'mine' ? 'mine' : 'posts') },
 
   async partners() {
