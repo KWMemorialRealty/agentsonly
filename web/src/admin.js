@@ -14,7 +14,7 @@ export async function renderAdmin(ctx, tab = 'events') {
     ['leadership', 'Leadership', 'People', 'Who appears on the Leadership and Support Team page: team, title, one-line description and order.'],
     ...((isSuper || isFull) ? [['dupes', 'Duplicates', 'People', 'Find people who appear twice and merge them into one profile.']] : []),
     ['creds', 'Credentials', 'People', 'Licenses, certifications and designations you track for agents.'],
-    ...(isSuper ? [['roles', 'Admins', 'People', 'Choose who is a super user, full admin or content admin.']] : []),
+    ...(isSuper ? [['roles', 'Admins', 'People', 'Choose who is a super user, full admin or content admin.'], ['activity', 'Admin activity', 'People', 'History of what every admin changed: who, what, when. Super users only.']] : []),
     ['events', 'Events', 'Events and rooms', 'Create events with RSVPs, capacity and price. Check people in on the day.'],
     ['attendance', 'Attendance', 'Events and rooms', 'Confirm who really attended Google Calendar sessions. Saved on each private agent record.'],
     ['bookings', 'Bookings', 'Events and rooms', 'Conference room bookings: see, move or cancel any booking.'],
@@ -138,11 +138,11 @@ export async function renderAdmin(ctx, tab = 'events') {
   }
 
   if (tab === 'videos') {
-    const { data } = await sb.from('training_videos').select('id,title,description,category,active,published_at,materials').order('published_at', { ascending: false }).limit(40)
+    let { data } = await sb.from('training_videos').select('id,title,description,category,active,published_at,materials').order('published_at', { ascending: false }).limit(40)
     const cats = ['Business', 'Compliance', 'Marketing', 'Technology']
     app.innerHTML = head + `<form class="card" id="f"><h3 style="margin-top:0">Add a training video</h3><label>YouTube link</label><input name="u" required placeholder="https://youtu.be/…"><p class="muted small" id="auto">Paste a link and the title and thumbnail fill in automatically.</p>
       <label>Title</label><input name="t" required><label>Description (shows under the video)</label><textarea name="desc" rows="4"></textarea><label>Topic</label><select name="c">${cats.map(c => `<option>${c}</option>`).join('')}</select><label>Trainer (optional)</label><input name="trainer"><p><button>Add video</button></p><p id="msg"></p></form>
-      <h2>Latest videos</h2>${(data || []).map(v => `<div class="tl"><time>${esc(v.category || '')}</time><div><b>${esc(v.title)}</b> ${v.active ? '' : '<span class="tag">hidden</span>'}<br><button class="ghost" data-tog="${v.id}" data-on="${v.active}">${v.active ? 'Hide' : 'Show'}</button> <button class="ghost" data-vd="${v.id}">Edit description</button> <button class="ghost" data-vm="${v.id}">Class materials${(v.materials || []).length ? ' (' + v.materials.length + ')' : ''}</button> <button class="ghost" data-del="${v.id}">Delete</button></div></div>`).join('')}`
+      <h2>Videos</h2><input id="vq" type="search" placeholder="Search all videos by title…" aria-label="Search videos" style="margin-bottom:8px"><p class="muted small" id="vn"></p><div id="vl"></div>`
     const form = document.getElementById('f'); const ytId = u => (/(?:youtu\.be\/|v=|embed\/)([\w-]{11})/.exec(u) || [])[1]
     form.u.addEventListener('change', async () => {
       const id = ytId(form.u.value); if (!id) return
@@ -154,6 +154,10 @@ export async function renderAdmin(ctx, tab = 'events') {
       const { error } = await sb.from('training_videos').insert({ title: f.t, description: f.desc || null, youtube_url: f.u, youtube_id: id, thumbnail_url: `https://img.youtube.com/vi/${id}/hqdefault.jpg`, category: f.c, tags, published_at: new Date().toISOString(), active: true })
       error ? msg(error.message, 1) : renderAdmin(ctx, 'videos')
     }
+    const vrow = v => `<div class="tl"><time>${esc(v.category || '')}</time><div><b>${esc(v.title)}</b> ${v.active ? '' : '<span class="tag">hidden</span>'}<br><button class="ghost" data-tog="${v.id}" data-on="${v.active}">${v.active ? 'Hide' : 'Show'}</button> <button class="ghost" data-vd="${v.id}">Edit description</button> <button class="ghost" data-vm="${v.id}">Class materials${(v.materials || []).length ? ' (' + v.materials.length + ')' : ''}</button> <button class="ghost" data-del="${v.id}">Delete</button></div></div>`
+    let vterm = ''
+    const drawList = () => { document.getElementById('vl').innerHTML = (data || []).map(vrow).join('') || '<p class="muted">No videos match.</p>'; document.getElementById('vn').textContent = vterm ? `${(data || []).length} match${(data || []).length === 1 ? '' : 'es'} across all videos` : 'Showing the 40 newest. Type above to search every video.'; wire() }
+    const wire = () => {
     document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (!confirm('Delete this video permanently?')) return; const { error } = await sb.from('training_videos').delete().eq('id', b.dataset.del); error ? alert(error.message) : renderAdmin(ctx, 'videos') })
     document.querySelectorAll('[data-vd]').forEach(b => b.onclick = async () => { const v = data.find(x => x.id === b.dataset.vd); const t = prompt('Description', v.description || ''); if (t === null) return; await sb.from('training_videos').update({ description: t || null }).eq('id', v.id); renderAdmin(ctx, 'videos') })
     document.querySelectorAll('[data-vm]').forEach(b => b.onclick = async () => {
@@ -164,10 +168,13 @@ export async function renderAdmin(ctx, tab = 'events') {
       const { error } = await sb.from('training_videos').update({ materials: m }).eq('id', v.id); error ? alert(error.message) : renderAdmin(ctx, 'videos')
     })
     document.querySelectorAll('[data-tog]').forEach(b => b.onclick = async () => { await sb.from('training_videos').update({ active: b.dataset.on !== 'true' }).eq('id', b.dataset.tog); renderAdmin(ctx, 'videos') })
+    }
+    let vt; document.getElementById('vq').oninput = e => { clearTimeout(vt); vt = setTimeout(async () => { vterm = e.target.value.trim(); let q = sb.from('training_videos').select('id,title,description,category,active,published_at,materials').order('published_at', { ascending: false }).limit(vterm ? 100 : 40); if (vterm) q = q.ilike('title', '%' + vterm.replace(/[%_,]/g, ' ') + '%'); data = (await q).data || []; drawList() }, 250) }
+    drawList()
   }
 
   if (tab === 'partners') {
-    const { data } = await sb.from('partners').select('id,name,category,active,logo_url').order('name')
+    const { data } = await sb.from('partners').select('*').order('name')
     const upLogo = async file => {
       if (!/^image\/(jpeg|png|webp|gif|svg\+xml)$/.test(file.type)) throw new Error('Use a JPEG, PNG, WebP, GIF or SVG image.')
       if (file.size > 5 * 1024 * 1024) throw new Error('That image is over 5 MB. Please use a smaller one.')
@@ -178,11 +185,17 @@ export async function renderAdmin(ctx, tab = 'events') {
     }
     app.innerHTML = head + `<form class="card" id="f"><h3 style="margin-top:0">Add a preferred partner</h3><label>Business name</label><input name="name" required><label>Category</label><input name="category" placeholder="Lender, Title, Inspector…">
       <label>Contact name</label><input name="contact_name"><label>Email</label><input name="email" type="email"><label>Phone</label><input name="phone"><label>Website</label><input name="website" placeholder="https://…"><label>Agent offer</label><textarea name="offer" rows="3"></textarea><label>Logo</label><input type="file" id="plogo" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"><p class="muted small">Upload the logo here. It is stored on this site (JPEG, PNG, WebP, GIF or SVG, up to 5 MB).</p><p><button>Add partner</button></p><p id="msg"></p></form>
-      <h2>Partners</h2>${(data || []).map(p => `<div class="tl"><time>${esc(p.category || '')}</time><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${p.logo_url ? `<img src="${esc(p.logo_url)}" alt="" style="width:64px;height:40px;object-fit:contain;background:#fff;border:1px solid #e3dfd6;border-radius:6px">` : '<span class="tag need">No logo</span>'}<span><b>${esc(p.name)}</b> ${p.active ? '' : '<span class="tag">hidden</span>'}<br><button class="ghost" data-tog="${p.id}" data-on="${p.active}">${p.active ? 'Hide' : 'Show'}</button> <button class="ghost" data-logo="${p.id}">${p.logo_url ? 'Change logo' : 'Upload logo'}</button> <button class="ghost" data-del="${p.id}">Delete</button></span></div></div>`).join('')}<input type="file" id="plogo2" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" hidden>`
+      <h2>Partners</h2>${(data || []).map(p => `<div class="tl"><time>${esc(p.category || '')}</time><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${p.logo_url ? `<img src="${esc(p.logo_url)}" alt="" style="width:64px;height:40px;object-fit:contain;background:#fff;border:1px solid #e3dfd6;border-radius:6px">` : '<span class="tag need">No logo</span>'}<span><b>${esc(p.name)}</b> ${p.active ? '' : '<span class="tag">hidden</span>'}<br><button class="ghost" data-tog="${p.id}" data-on="${p.active}">${p.active ? 'Hide' : 'Show'}</button> <button class="ghost" data-pe="${p.id}">Edit info</button> <button class="ghost" data-logo="${p.id}">${p.logo_url ? 'Change logo' : 'Upload logo'}</button> <button class="ghost" data-del="${p.id}">Delete</button></span></div></div>`).join('')}<input type="file" id="plogo2" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" hidden>
+      <dialog id="ped"><form class="pm" id="pf" style="text-align:left"><h2 style="display:block;margin:0 0 6px">Edit partner</h2><label>Business name</label><input name="name" required><label>Category</label><input name="category"><label>Contact name</label><input name="contact_name"><label>Email</label><input name="email" type="email"><label>Phone</label><input name="phone"><label>Website</label><input name="website" placeholder="https://…"><label>Agent offer</label><textarea name="offer" rows="3"></textarea><p><button>Save</button> <button type="button" class="ghost" id="pc">Cancel</button></p><p class="small" id="pmsg"></p></form></dialog>`
     document.getElementById('f').onsubmit = async ev => {
       ev.preventDefault(); const f = fv(ev.target); Object.keys(f).forEach(k => { if (f[k] === '' || f[k] instanceof File) f[k] = null }); delete f.undefined
       try { const file = document.getElementById('plogo').files[0]; if (file) { msg('Uploading logo…'); f.logo_url = await upLogo(file) } } catch (e) { return msg(e.message, 1) }
       const { error } = await sb.from('partners').insert({ ...f, active: true }); error ? msg(error.message, 1) : renderAdmin(ctx, 'partners')
+    }
+    { const dlg = document.getElementById('ped'), pf = document.getElementById('pf'); let cur = null
+      document.getElementById('pc').onclick = () => dlg.close()
+      document.querySelectorAll('[data-pe]').forEach(b => b.onclick = () => { cur = data.find(x => x.id === b.dataset.pe); ['name', 'category', 'contact_name', 'email', 'phone', 'website', 'offer'].forEach(k => { pf[k].value = cur[k] || '' }); document.getElementById('pmsg').textContent = ''; dlg.showModal() })
+      pf.onsubmit = async ev => { ev.preventDefault(); const f = fv(pf); const v = {}; ['name', 'category', 'contact_name', 'email', 'phone', 'website', 'offer'].forEach(k => { v[k] = (f[k] || '').trim() || null }); const { error } = await sb.from('partners').update(v).eq('id', cur.id); if (error) document.getElementById('pmsg').textContent = error.message; else { dlg.close(); renderAdmin(ctx, 'partners') } }
     }
     let target = null; const pick = document.getElementById('plogo2')
     document.querySelectorAll('[data-logo]').forEach(b => b.onclick = () => { target = b.dataset.logo; pick.value = ''; pick.click() })
@@ -201,6 +214,7 @@ export async function renderAdmin(ctx, tab = 'events') {
         ${byCat(c.id).map((l, li) => `<div class="tl"><time>${li + 1}</time><div><b>${esc(l.title)}</b> ${l.active ? '' : '<span class="tag">hidden</span>'}<br><span class="muted small">${esc(l.url)}${l.description ? ' · ' + esc(l.description) : ''}</span><br><button class="ghost" data-ed="${l.id}">Edit</button> <button class="ghost" data-mv="${l.id}" data-d="-1" ${li === 0 ? 'disabled' : ''}>↑</button> <button class="ghost" data-mv="${l.id}" data-d="1" ${li === byCat(c.id).length - 1 ? 'disabled' : ''}>↓</button> <button class="ghost" data-tog="${l.id}" data-on="${l.active}">${l.active ? 'Hide' : 'Show'}</button> <button class="ghost" data-del="${l.id}">Delete</button></div></div>`).join('') || '<p class="muted small">No links in this section.</p>'}</div>`).join('')}
       <form class="card" id="nc"><h3 style="margin-top:0">Add a section</h3><label>Section name</label><input name="name" required><p><button>Add section</button></p></form>
       <dialog id="led"><form class="pm" id="lf" style="text-align:left"><h2 style="display:block;margin:0 0 6px">Edit link</h2><label>Section</label><select name="category_id">${(cats || []).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select><label>Title</label><input name="title" required><label>Link</label><input name="url" required><label>Short description</label><input name="description"><p><button>Save</button> <button type="button" class="ghost" id="lc">Cancel</button></p><p id="lmsg"></p></form></dialog>`
+    fold(app, 'div.card:has([data-cr])', 'links')
     await addPagePicker(sb, '#f input[name=url], #lf input[name=url]')
     const again = () => renderAdmin(ctx, 'links')
     const nextOrder = rows => rows.reduce((m, r) => Math.max(m, r.sort_order || 0), 0) + 10
@@ -290,6 +304,7 @@ export async function renderAdmin(ctx, tab = 'events') {
         <h4 style="margin:6px 0">Quick links</h4>${(its || []).filter(i => i.dept_slug === x.slug).map(i => `<div class="tl"><time>${i.sort_order}</time><div><b>${esc(i.title)}</b> <span class="muted small">${esc(i.url)}</span> <button type="button" class="ghost" data-di="${i.id}">Remove</button></div></div>`).join('') || '<p class="muted small">None yet.</p>'}
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 10px"><div><label>Title</label><input class="nt"></div><div><label>Link (https://… or #/page/…)</label><input class="nu"></div><div><label>Short note</label><input class="nd"></div></div><p><button type="button" class="ghost addi">Add link</button></p></form>`).join('')}
       <form class="card" id="nd"><h3 style="margin-top:0">Add a department</h3><label>Name</label><input name="name" required><p><button>Add department</button></p><p id="msg"></p></form>`
+    fold(app, 'form.card[data-d]', 'depts')
     await addPagePicker(sb, 'form[data-d] .nu')
     document.querySelectorAll('form[data-d]').forEach(f => {
       const slug = f.dataset.d, m = t => { f.querySelector('.msg').textContent = t }
@@ -335,7 +350,7 @@ export async function renderAdmin(ctx, tab = 'events') {
         const { error } = await sb.from('contacts').update({ staff_group: document.getElementById('lg').value, staff_order: 100 }).eq('id', p.id)
         if (error) { document.getElementById('lm').textContent = 'Could not add: ' + error.message; return } draw()
       }
-      app.querySelectorAll('[data-id]').forEach(card => {
+      app.querySelectorAll('.card[data-id]').forEach(card => {
         const id = card.dataset.id, st = card.querySelector('[data-s]')
         card.querySelector('[data-save]').onclick = async () => {
           const v = {}; card.querySelectorAll('[data-f]').forEach(i => { v[i.dataset.f] = i.value }); v.staff_order = +v.staff_order || 100
@@ -511,6 +526,7 @@ export async function renderAdmin(ctx, tab = 'events') {
     app.innerHTML = head + `<form class="card" id="nc"><h3 style="margin-top:0">Add a course</h3><label>Title</label><input name="title" required><label>Description</label><textarea name="description" rows="3"></textarea><label><input type="checkbox" name="required" style="width:auto"> Required for all agents</label><p><button>Add course</button></p><p id="msg"></p></form>` +
       (cs || []).map(c => `<div class="card"><h3 style="margin-top:0">${esc(c.title)} ${c.required ? '<span class="pill">Required</span>' : ''} ${c.published ? '' : '<span class="tag">hidden</span>'}</h3><button class="ghost" data-pub="${c.id}" data-on="${c.published}">${c.published ? 'Hide' : 'Publish'}</button> <button class="ghost" data-dc="${c.id}">Delete course</button> <button class="ghost" data-ds="${c.id}">Add a section</button>
         ${(secs || []).filter(s => s.course_id === c.id).map(s => `<div style="margin:12px 0 0;padding-left:10px;border-left:3px solid var(--line)"><b>${esc(s.title)}</b> <button class="ghost" data-as="${s.id}">Add a step</button> <button class="ghost" data-rs="${s.id}">Remove section</button>${(steps || []).filter(x => x.section_id === s.id).map(x => `<div class="tl" style="padding:6px 0"><div style="flex:1">${esc(x.title)} <span class="muted small">${esc(x.duration || '')}</span><br><span class="muted small">${x.video_url ? esc(x.video_url).slice(0, 60) : 'no video yet'}</span></div><button class="ghost" data-es="${x.id}">Edit</button></div>`).join('')}</div>`).join('')}</div>`).join('')
+    fold(app, 'div.card:has([data-pub])', 'courses')
     document.getElementById('nc').onsubmit = async ev => { ev.preventDefault(); const f = fv(ev.target); const { error } = await sb.from('courses').insert({ title: f.title, slug: slugify(f.title) + '-' + Math.random().toString(36).slice(2, 5), description: f.description || null, required: !!f.required, sort_order: (cs || []).length + 1, published: true }); error ? msg(error.message, 1) : renderAdmin(ctx, 'courses') }
     document.querySelectorAll('[data-dc]').forEach(b => b.onclick = async () => { if (!confirm('Delete this whole course, its sections, steps and everyone\'s progress? This cannot be undone.')) return; const { error } = await sb.from('courses').delete().eq('id', b.dataset.dc); error ? alert(error.message) : renderAdmin(ctx, 'courses') })
     document.querySelectorAll('[data-pub]').forEach(b => b.onclick = async () => { await sb.from('courses').update({ published: b.dataset.on !== 'true' }).eq('id', b.dataset.pub); renderAdmin(ctx, 'courses') })
@@ -521,17 +537,90 @@ export async function renderAdmin(ctx, tab = 'events') {
   }
 
   if (tab === 'creds') {
-    const { data } = await sb.from('credential_options').select('id,kind,name').order('name')
-    const sect = (k, t) => `<h2>${t}</h2><div class="chips">${(data || []).filter(o => o.kind === k).map(o => `<span class="chip">${esc(o.name)} <button class="ghost" data-rm="${o.id}" style="padding:0 8px;margin-left:4px" aria-label="Remove ${esc(o.name)}">✕</button></span>`).join('') || '<span class="muted">None yet.</span>'}</div>`
-    app.innerHTML = head + `<form class="card" id="f"><h3 style="margin-top:0">Add to the lists</h3><label>Type</label><select name="kind"><option value="certification">Certification (internal, like Mentor)</option><option value="designation">Designation (like ABR, GRI)</option><option value="market_area">Market area (like Katy, Heights)</option></select><label>Name</label><input name="name" required><p><button>Add</button></p><p id="msg"></p></form>` + sect('certification', 'Certifications') + sect('designation', 'Designations') + sect('market_area', 'Market areas') + '<p class="muted small">Removing an item takes it off the pick list and off every agent who has it.</p>'
-    document.getElementById('f').onsubmit = async ev => { ev.preventDefault(); const f = fv(ev.target); const { error } = await sb.from('credential_options').insert({ kind: f.kind, name: f.name.trim() }); error ? msg(/duplicate/.test(error.message) ? 'That one is already in the list.' : error.message, 1) : renderAdmin(ctx, 'creds') }
-    document.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { const o = data.find(x => x.id === b.dataset.rm); if (!confirm(`Remove "${o.name}" from the list and from every agent who has it?`)) return
-      const col = o.kind === 'designation' ? 'designations' : o.kind === 'market_area' ? 'market_areas' : 'certifications'
-      const { data: have } = await sb.from('contacts').select(`id,${col}`).contains(col, [o.name])
-      for (const c of have || []) await sb.from('contacts').update({ [col]: c[col].filter(x => x !== o.name) }).eq('id', c.id)
-      await sb.from('credential_options').delete().eq('id', o.id); renderAdmin(ctx, 'creds') })
+    const { resetBadges } = await import('./badges.js')
+    const [{ data }, { data: bd }] = await Promise.all([sb.from('credential_options').select('id,kind,name').in('kind', ['designation', 'certification']).order('name'), sb.from('badges').select('name,icon,color').order('name')])
+    const ICONS = ['🧢', '💎', '🌟', '🛡️', '🤝', '🏠', '🔑', '🏆', '🔥', '🚀', '👑', '🎯', '💡', '🦄', '🌎', '💰', '📈', '🏅', '🎓', '💪', '⚡', '🧠', '❤️', '🌴']
+    const COLORS = ['#e11d48', '#f97316', '#f59e0b', '#16a34a', '#0891b2', '#2563eb', '#8b5cf6', '#d946ef', '#14151a', '#65a30d']
+    const st = { name: '', icon: '🌟', color: '#e11d48', edit: null }
+    const prev = () => { const b = document.getElementById('bprev'); if (b) b.innerHTML = `<span class="badge" style="color:${st.color};background:${st.color}1a;border-color:${st.color}55"><span class="bi">${esc(st.icon)}</span>${esc(st.name || 'Badge name')}</span>` }
+    const paint = () => {
+      document.querySelectorAll('#bic button').forEach(b => b.classList.toggle('on', b.dataset.i === st.icon))
+      document.querySelectorAll('#bsw button').forEach(b => b.classList.toggle('on', b.dataset.c === st.color)); prev()
+    }
+    const chip = b => `<span class="badge" style="color:${b.color};background:${b.color}1a;border-color:${b.color}55"><span class="bi">${esc(b.icon)}</span>${esc(b.name)}</span>`
+    const desig = (data || []).filter(o => o.kind === 'designation')
+    const bnames = new Set((bd || []).map(b => b.name))
+    const orphan = (data || []).filter(o => o.kind === 'certification' && !bnames.has(o.name))
+    app.innerHTML = head + `<p class="muted">Badges are internal recognition that shows on an agent's profile and in the directory. Give them to agents from the agent's record.</p>
+      <form class="card" id="bf"><h3 style="margin-top:0" id="bh">Create a badge</h3><label>Badge name</label><input id="bn" required maxlength="30" placeholder="Capper, Luxury, Rookie of the Year…">
+        <label>Pick an icon</label><div class="bic" id="bic">${ICONS.map(i => `<button type="button" data-i="${i}" aria-label="Icon ${i}">${i}</button>`).join('')}</div>
+        <label>Or type your own emoji</label><input id="bi2" maxlength="4" style="max-width:120px" placeholder="🎉">
+        <label>Text color</label><div class="bsw" id="bsw">${COLORS.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join('')}</div>
+        <p>Preview: <span id="bprev"></span></p><p><button>Save badge</button> <button type="button" class="ghost" id="bx" hidden>Cancel edit</button></p><p id="msg"></p></form>
+      <h2>Badges</h2><div class="chips">${(bd || []).map(b => `<span style="display:inline-flex;align-items:center;gap:4px;margin:0 8px 8px 0">${chip(b)}<button class="ghost" data-be="${esc(b.name)}" style="padding:0 8px" aria-label="Edit ${esc(b.name)}">Edit</button><button class="ghost" data-rm="${(data || []).find(o => o.kind === 'certification' && o.name === b.name)?.id || ''}" data-bn="${esc(b.name)}" style="padding:0 8px" aria-label="Remove ${esc(b.name)}">✕</button></span>`).join('') || '<span class="muted">None yet.</span>'}${orphan.map(o => `<span class="chip">${esc(o.name)} <button class="ghost" data-rm="${o.id}" style="padding:0 8px" aria-label="Remove ${esc(o.name)}">✕</button></span>`).join('')}</div>
+      <h2>Designations</h2><form class="card" id="f" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap"><div style="flex:1;min-width:200px"><label>Add a designation (like ABR, GRI)</label><input name="name" required></div><button>Add</button></form><p id="msg2"></p>
+      <div class="chips">${desig.map(o => `<span class="chip">${esc(o.name)} <button class="ghost" data-rm="${o.id}" style="padding:0 8px;margin-left:4px" aria-label="Remove ${esc(o.name)}">✕</button></span>`).join('') || '<span class="muted">None yet.</span>'}</div>
+      <p class="muted small">Removing a badge or designation takes it off the pick list and off every agent who has it. Market areas are now chosen by agents in their own profile.</p>`
+    document.getElementById('bn').oninput = e => { st.name = e.target.value; prev() }
+    document.getElementById('bi2').oninput = e => { const v = e.target.value.trim(); if (v) { st.icon = [...v].slice(0, 2).join(''); paint() } }
+    document.getElementById('bic').onclick = e => { const b = e.target.closest('button'); if (b) { st.icon = b.dataset.i; document.getElementById('bi2').value = ''; paint() } }
+    document.getElementById('bsw').onclick = e => { const b = e.target.closest('button'); if (b) { st.color = b.dataset.c; paint() } }
+    paint()
+    document.getElementById('bx').onclick = () => renderAdmin(ctx, 'creds')
+    document.querySelectorAll('[data-be]').forEach(b => b.onclick = () => { const x = bd.find(y => y.name === b.dataset.be); Object.assign(st, { name: x.name, icon: x.icon, color: x.color, edit: x.name }); const n = document.getElementById('bn'); n.value = x.name; n.disabled = true; document.getElementById('bh').textContent = 'Change “' + x.name + '”'; document.getElementById('bx').hidden = false; paint(); n.scrollIntoView({ block: 'center' }) })
+    document.getElementById('bf').onsubmit = async ev => {
+      ev.preventDefault(); const name = st.name.trim(); if (!name) return msg('Give the badge a name.', 1)
+      const row = { name, icon: st.icon, color: st.color }
+      let error
+      if (st.edit) ({ error } = await sb.from('badges').update({ icon: row.icon, color: row.color }).eq('name', st.edit))
+      else { ({ error } = await sb.from('badges').insert(row)); if (!error) { const r = await sb.from('credential_options').upsert({ kind: 'certification', name }, { onConflict: 'kind,name', ignoreDuplicates: true }); error = r.error } }
+      if (error) return msg(/duplicate/.test(error.message) ? 'There is already a badge with that name.' : error.message, 1)
+      resetBadges(); renderAdmin(ctx, 'creds')
+    }
+    document.getElementById('f').onsubmit = async ev => { ev.preventDefault(); const f = fv(ev.target); const { error } = await sb.from('credential_options').insert({ kind: 'designation', name: f.name.trim() }); error ? (document.getElementById('msg2').textContent = /duplicate/.test(error.message) ? 'That one is already in the list.' : error.message) : renderAdmin(ctx, 'creds') }
+    document.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
+      const o = (data || []).find(x => x.id === b.dataset.rm), name = o?.name || b.dataset.bn; if (!name) return
+      if (!confirm(`Remove "${name}" from the list and from every agent who has it?`)) return
+      const col = o?.kind === 'designation' ? 'designations' : 'certifications'
+      const { data: have } = await sb.from('contacts').select(`id,${col}`).contains(col, [name])
+      for (const c of have || []) await sb.from('contacts').update({ [col]: c[col].filter(x => x !== name) }).eq('id', c.id)
+      if (o) await sb.from('credential_options').delete().eq('id', o.id)
+      if (b.dataset.bn) { await sb.from('badges').delete().eq('name', b.dataset.bn); resetBadges() }
+      renderAdmin(ctx, 'creds') })
   }
 
+  if (tab === 'activity' && isSuper) {
+    const TN = { contacts: 'Agent profile', announcements: 'Announcement', calendar_events: 'Calendar event', events: 'Event', courses: 'Course', course_sections: 'Course section', course_steps: 'Course step', credential_options: 'Credential option', department_items: 'Department item', departments: 'Department', doc_folders: 'Document folder', documents: 'Document', partners: 'Partner', rooms: 'Room', training_videos: 'Training video', wall_of_value_categories: 'Link category', wall_of_value_links: 'Link', site_pages: 'Page', search_nicknames: 'Search word', bookings: 'Booking', off_market_posts: 'Memorial Exclusive', open_house_posts: 'Open house post', admin_roles: 'Admin role', showing_applications: 'Showing application', oh_listings: 'Open house listing', push_outbox: 'Notification', contact_notes: 'Agent note', phone_duty_shifts: 'Phone duty', lessons: 'Lesson' }
+    const VERB = { insert: 'Added', update: 'Changed', delete: 'Removed' }
+    const st = { who: '', what: '', act: '', days: '7', n: 100 }
+    const draw = async () => {
+      let q = sb.from('admin_activity').select('*').order('at', { ascending: false }).limit(st.n)
+      if (st.who) q = q.eq('actor_id', st.who)
+      if (st.what) q = q.eq('table_name', st.what)
+      if (st.act) q = q.eq('action', st.act)
+      if (st.days) q = q.gte('at', new Date(Date.now() - +st.days * 864e5).toISOString())
+      const [{ data: rows, error }, { data: who }] = await Promise.all([q, sb.from('admin_roles').select('contact_id,contacts!admin_roles_contact_id_fkey(first_name,last_name)')])
+      const opt = (v, l, cur) => `<option value="${esc(v)}"${String(cur) === String(v) ? ' selected' : ''}>${esc(l)}</option>`
+      const day = t => new Date(t).toLocaleDateString('en-US', { timeZone: 'America/Chicago', weekday: 'long', month: 'long', day: 'numeric' })
+      let last = ''
+      const list = (rows || []).map(r => {
+        const d = day(r.at), h = d !== last ? `<h3 style="margin:18px 0 6px">${esc(d)}</h3>` : ''; last = d
+        const ch = r.changed?.length ? `<span class="muted small"> · fields: ${esc(r.changed.join(', '))}</span>` : ''
+        return `${h}<div class="tl"><time>${esc(new Date(r.at).toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' }))}</time><div><b>${esc(r.actor_name || 'Unknown')}</b> ${VERB[r.action] || esc(r.action)} <b>${esc(TN[r.table_name] || r.table_name)}</b>${r.label ? ' “' + esc(r.label) + '”' : ''}${ch}</div></div>`
+      }).join('')
+      app.innerHTML = `${head}<p class="muted">Every change an admin makes (including super users) is recorded here automatically, with who, what and when. Names of fields are shown; the private contents are not. Only super users can see this page.</p>
+        <div class="filters" style="margin-bottom:10px"><div><label for="aw">Admin</label><select id="aw"><option value="">Everyone</option>${(who || []).map(a => opt(a.contact_id, `${a.contacts?.first_name || ''} ${a.contacts?.last_name || ''}`.trim(), st.who)).join('')}</select></div>
+        <div><label for="at">What</label><select id="at"><option value="">Anything</option>${Object.entries(TN).sort((a, b) => a[1].localeCompare(b[1])).map(([k, v]) => opt(k, v, st.what)).join('')}</select></div>
+        <div><label for="aa">Action</label><select id="aa"><option value="">All</option>${opt('insert', 'Added', st.act)}${opt('update', 'Changed', st.act)}${opt('delete', 'Removed', st.act)}</select></div>
+        <div><label for="ad">When</label><select id="ad">${opt('1', 'Last 24 hours', st.days)}${opt('7', 'Last 7 days', st.days)}${opt('30', 'Last 30 days', st.days)}${opt('', 'All time', st.days)}</select></div></div>
+        ${error ? '<p class="err">Could not load the history.</p>' : list || '<p class="muted">Nothing recorded for this filter yet.</p>'}
+        ${(rows || []).length >= st.n ? '<p><button class="ghost" id="amore">Show more</button></p>' : ''}`
+      const bind = (id, k) => { document.getElementById(id).onchange = e => { st[k] = e.target.value; st.n = 100; draw() } }
+      bind('aw', 'who'); bind('at', 'what'); bind('aa', 'act'); bind('ad', 'days')
+      const m = document.getElementById('amore'); if (m) m.onclick = () => { st.n += 200; draw() }
+    }
+    return draw()
+  }
   if (tab === 'roles' && isSuper) {
     const { data } = await sb.from('admin_roles').select('contact_id,role,granted_at,contacts!admin_roles_contact_id_fkey(first_name,last_name,email)')
     const names = { super_user: 'Super user', full_admin: 'Full admin', content_admin: 'Content admin' }
@@ -540,6 +629,25 @@ export async function renderAdmin(ctx, tab = 'events') {
     document.getElementById('f').onsubmit = async ev => { ev.preventDefault(); const f = fv(ev.target); const { data: c } = await sb.from('contacts').select('id').eq('email', f.email.toLowerCase().trim()).maybeSingle(); if (!c) return msg('No agent has that email.', 1); const { error } = await sb.rpc('grant_admin_role', { p_contact: c.id, p_role: f.role }); error ? msg(error.message, 1) : renderAdmin(ctx, 'roles') }
     document.querySelectorAll('[data-rev]').forEach(b => b.onclick = async () => { if (!confirm('Remove admin access for this person?')) return; const { error } = await sb.rpc('revoke_admin_role', { p_contact: b.dataset.rev }); error ? alert(error.message) : renderAdmin(ctx, 'roles') })
   }
+}
+
+// Collapsible cards: one open at a time; the open one is remembered across re-renders.
+const FOLD = {}
+function fold(root, sel, key) {
+  const cards = [...root.querySelectorAll(sel)]
+  cards.forEach((c, i) => {
+    const h = c.querySelector('h3'); if (!h) return
+    const id = h.textContent.trim().replace(/\s+/g, ' ').slice(0, 80) || String(i)
+    const n = c.querySelectorAll('.tl').length
+    const d = document.createElement('details'); d.className = 'fold'; d.dataset.k = key; d.open = FOLD[key] === id
+    const sm = document.createElement('summary'); h.style.margin = '0'; h.style.display = 'inline'; sm.appendChild(h)
+    if (n) { const m = document.createElement('span'); m.className = 'muted small'; m.textContent = ' · ' + n + (n === 1 ? ' item' : ' items'); sm.appendChild(m) }
+    c.parentNode.insertBefore(d, c); d.appendChild(sm); d.appendChild(c)
+    d.addEventListener('toggle', () => {
+      if (d.open) { FOLD[key] = id; root.querySelectorAll(`details.fold[data-k="${key}"]`).forEach(o => { if (o !== d) o.open = false }) }
+      else if (FOLD[key] === id) FOLD[key] = null
+    })
+  })
 }
 
 // "Or choose a page on this site" dropdown next to link boxes
