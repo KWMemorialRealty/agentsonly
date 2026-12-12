@@ -302,7 +302,7 @@ async function searchOne(q, bonus) {
   const ql = q.toLowerCase()
   const tools = HELP_TASKS.filter(([l, , k]) => `${l} ${k}`.toLowerCase().split(/\W+/).some(w => w.startsWith(ql)) || `${l} ${k}`.toLowerCase().includes(ql)).slice(0, 5)
   const web = h => /^https?:/i.test(h || '')
-  const it = (g, t, sub, h, ext, sc) => ({ g, t, sub: sub || '', h, ext: !!ext, sc: (sc ?? scoreOf(t, q)) + (bonus || 0) + (/^tel:/i.test(h) ? 15 : 0) })
+  const it = (g, t, sub, h, ext, sc) => ({ g, t, sub: sub || '', h, ext: !!ext, sc: (sc ?? scoreOf(t, q)) + (bonus || 0) + (/^tel:/i.test(h) ? 15 : 0) + (g === 'Where to go' ? 25 : 0) - (/^(Events|Calendar|Training videos)$/.test(g) ? 30 : 0) })
   return [
     ...tools.map(([l, h, k]) => it('Where to go', l, '', h, false, l.toLowerCase().includes(ql) ? scoreOf(l, q) : 30)),
     ...(ppl.data || []).map(p => it('Agents', p.first_name + ' ' + p.last_name, p.staff_title || p.job_title, '#/agents?q=' + encodeURIComponent(p.first_name + ' ' + p.last_name), false)),
