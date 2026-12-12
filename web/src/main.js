@@ -62,7 +62,7 @@ const MENU = [
     ['Culture', '#/page/culture'], ['KW MAC', '#/page/kwmac'], ['MVVBP', '#/page/mvvbp']]],
   ['Resources', null, [
     ['All resources', '#/help', 'Everything, by what you need to do'], ['Open House Exchange', '#/openhouses'], ['Showing Agents', '#/showing', 'Find, rate or become a showing agent'], ['Memorial Exclusives', '#/offmarket', 'Off-market listings'], ['Courses', '#/courses'], ['Training Videos', '#/videos'],
-    ['Resource Page', '#/wall'], ['Safety', '#/page/safety'], ['Road Map', '#/page/roadmap']]],
+    ['Resource Page', '#/wall'], ['KW Logos', '#/documents?f=cb802a5e-7214-4d5f-9081-236d8837769b', 'Logo files for every division'], ['Safety', '#/page/safety'], ['Road Map', '#/page/roadmap']]],
   ['Command', 'https://agent.kw.com', null],
 ]
 const PAGES = { leadership: 'Leadership', culture: 'Culture', kwmac: 'KW MAC', mvvbp: 'MVVBP', roadmap: 'Road Map', matterport: '3D Tours', 'marketing-services': 'Marketing + Branding', safety: 'Safety', alc: 'Agent Leadership Council', brokerage: 'Brokerage Information', documents: 'Documents', office: 'Office Information' }
