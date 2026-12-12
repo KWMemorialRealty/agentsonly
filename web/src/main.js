@@ -97,6 +97,22 @@ const TILES = [
   ['Community', '#/help/Community and social', 'group'],
 ]
 
+// Turns a division's stored text into cards and numbered steps.
+function divBody(html) {
+  const t = document.createElement('div'); t.innerHTML = html; const out = []
+  ;[...t.childNodes].forEach(n => {
+    if (n.nodeType !== 1) return
+    const tag = n.tagName
+    if (tag === 'H3') { out.push({ h: n.textContent, items: null, kind: '' }); return }
+    const last = out[out.length - 1]
+    if ((tag === 'UL' || tag === 'OL') && last && last.h && !last.items) { last.items = [...n.children].map(li => li.innerHTML); last.kind = tag; return }
+    out.push({ raw: n.outerHTML })
+  })
+  return out.map(x => x.raw ? (x.raw.startsWith('<p') && out.indexOf(x) === 0 ? x.raw.replace('<p', '<p class="dv-lead"') : x.raw)
+    : x.kind === 'OL' ? `<h3>${x.h}</h3><ol class="dv-steps">${x.items.map(i => `<li><span>${i}</span></li>`).join('')}</ol>`
+    : x.items ? `<h3>${x.h}</h3><div class="dv-cards">${x.items.map(i => `<div class="dv-card">${i}</div>`).join('')}</div>` : `<h3>${x.h}</h3>`).join('')
+}
+
 const c0 = { isAdmin: false }
 const ctx = () => ({ get isAdmin() { return c0.isAdmin }, sb, app, esc, safeUrl, d, fDay, fTime, fFull, dayKey, ic, me, PREVIEW, need, lockedNote, empty, refresh, route })
 
@@ -836,6 +852,9 @@ const routes = {
       (dp.wall_categories || []).length ? sb.from('wall_of_value_categories').select('id,name,sort_order').in('name', dp.wall_categories).order('sort_order') : { data: [] },
       (dp.wall_categories || []).length ? sb.from('wall_of_value_links').select('category_id,title,url,description').eq('active', true).order('sort_order') : { data: [] }])
     const person = a => `<div class="dperson">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : `<div class="ph">${esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>`}<div><b>${esc(a.first_name)} ${esc(a.last_name)}</b><br><span class="muted small">${esc(a.staff_title || '')}</span>${a.staff_ask ? `<p class="small" style="margin:4px 0 0"><b>Ask about:</b> ${esc(a.staff_ask)}</p>` : ''}<p class="dact">${a.phone ? `<a class="btn ghost" href="tel:${esc(a.phone)}">Call</a>` : ''}${/\.invalid$/.test(a.staff_email || a.email || '.invalid') ? '' : `<a class="btn ghost" href="mailto:${esc(a.staff_email || a.email)}">Email</a>`}</p></div></div>`
+    const ckw = (dp.course_keywords || []).map(k => k.replace(/[,()*]/g, ' ').trim()).filter(Boolean)
+    const dcourses = ckw.length ? ((await sb.from('courses').select('id,title,description').eq('published', true).or(ckw.map(k => `title.ilike.*${k}*`).join(',')).order('sort_order').limit(8)).data || []) : []
+    const chairs = (await sb.from('contacts').select('first_name,last_name,photo_url,phone,email,alc_committee').eq('alc_chair', true).eq('show_in_directory', true).ilike('alc_committee', dp.name.replace(/[%_,()]/g, ' '))).data || []
     const topics = dp.video_topics || [], kws = (dp.video_keywords || []).map(k => k.replace(/[,()]/g, ' ').trim()).filter(Boolean)
     let vids = []
     if (topics.length || kws.length) { const flt = [...topics.map(t => `category.eq."${t.replace(/"/g, '')}"`), ...kws.map(k => `title.ilike.*${k}*`)].join(','); const { data: vv } = await sb.from('training_videos').select('title,description,youtube_id,youtube_url,thumbnail_url,category,published_at').eq('active', true).or(flt).order('published_at', { ascending: false }).limit(12); vids = vv || [] }
@@ -847,14 +866,15 @@ const routes = {
     const wallSecs = [...(cats || [])].sort((x, y) => dp.wall_categories.indexOf(x.name) - dp.wall_categories.indexOf(y.name)).map(c => ({ c, ls: (links || []).filter(l => l.category_id === c.id) })).filter(x => x.ls.length)
     app.innerHTML = `<div class="ph"><div><h1>${esc(dp.name)}</h1>${dp.blurb ? `<p class="sub">${esc(dp.blurb)}</p>` : ''}</div></div>
       ${slug === 'accounting' && me && (await sb.rpc('can_view_cards')).data ? '<p><a class="btn" href="#/cards">Open the card forms inbox</a></p>' : ''}
-      ${dp.body ? `<div class="prose">${dp.body}</div>` : ''}
+      ${dp.body ? `<div class="prose ${dp.kind === 'division' || dp.slug === 'agent-success' ? 'dv' : ''}">${dp.kind === 'division' || dp.slug === 'agent-success' ? divBody(dp.body) : dp.body}</div>` : ''}
       ${leads.length ? `<h2>Division leaders</h2><div class="dstaff">${dp.leads.map(l => { const a = leads.find(z => z.id === l.id); return a ? `<div class="dperson">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : `<div class="ph">${esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>`}<div><b>${esc(a.first_name)} ${esc(a.last_name || '')}</b><br><span class="muted small">${esc(l.role)}</span><p class="small" style="margin:4px 0 0">${a.phone ? `<a href="tel:${esc(a.phone)}"><u>${esc(a.phone)}</u></a>` : ''}${a.phone && a.email ? ' · ' : ''}${a.email ? `<a href="mailto:${esc(a.email)}"><u>${esc(a.email)}</u></a>` : ''}</p></div></div>` : '' }).join('')}</div>` : ''}
       <h2>Who to contact</h2>${dp.email || dp.phone ? `<p>Department line: ${dp.email ? `<a href="mailto:${esc(dp.email)}"><u>${esc(dp.email)}</u></a>` : ''}${dp.email && dp.phone ? ' · ' : ''}${dp.phone ? `<a href="tel:${esc(dp.phone)}"><u>${esc(dp.phone)}</u></a>` : ''}</p>` : ''}
-      <div class="dstaff">${(staff || []).map(r => ({ ...r.contacts, staff_title: r.staff_title, staff_ask: r.staff_ask })).map(person).join('') || '<p class="muted">Contacts will be listed here soon.</p>'}</div>
-      ${dp.kind === 'division' ? `<h2>Agents in this division (${mem.length})</h2><div class="dstaff">${mem.map(a => `<a class="dperson" href="#/agents?q=${encodeURIComponent(a.first_name + ' ' + a.last_name)}" style="color:inherit;text-decoration:none">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : `<div class="ph">${esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>`}<div><b>${esc(a.first_name)} ${esc(a.last_name)}</b><br><span class="muted small">${esc((a.languages || []).join(', '))}</span></div></a>`).join('') || '<p class="muted">No agents have been added to this division yet.</p>'}</div>` : ''}
+      <div class="dstaff">${[...(staff || []).map(r => ({ ...r.contacts, staff_title: r.staff_title, staff_ask: r.staff_ask })), ...chairs.map(c => ({ ...c, staff_title: dp.name + ' Chair', staff_ask: '' }))].map(person).join('') || '<p class="muted">Contacts will be listed here soon.</p>'}</div>
+      ${dp.kind === 'division' ? `<details class="dvag"><summary><h2 style="display:inline">Agents in this division (${mem.length})</h2></summary><div class="dstaff">${mem.map(a => `<a class="dperson" href="#/agents?q=${encodeURIComponent(a.first_name + ' ' + a.last_name)}" style="color:inherit;text-decoration:none">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : `<div class="ph">${esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>`}<div><b>${esc(a.first_name)} ${esc(a.last_name)}</b><br><span class="muted small">${esc((a.languages || []).join(', '))}</span></div></a>`).join('') || '<p class="muted">No agents have been added to this division yet.</p>'}</div></details>` : ''}
       ${(items || []).length ? `<h2>Quick links</h2><div class="grid">${items.map(card).join('')}</div>` : ''}
       ${devs.length ? `<h2>Upcoming events</h2>${devs.map((e, i) => `<button class="grow dev" data-dev="${i}" style="text-align:left;width:100%"><span class="gt">${esc(fDay(e.starts_at))}<small>${esc(fTime(e.starts_at))}</small></span><span class="gm"><b>${esc(e.title)}</b>${e.location ? `<small>${esc(e.location)}</small>` : ''}</span></button>`).join('')}<p><a href="#/calendar"><u>See the full calendar</u></a></p>` : ''}
       ${wallSecs.map(({ c, ls }) => `<h2>${esc(c.name)}</h2><div class="grid">${ls.map(card).join('')}</div>`).join('')}
+      ${dcourses.length ? `<h2>Courses</h2><div class="grid">${dcourses.map(x => `<a class="card" href="#/course/${esc(x.id)}"><b>${esc(x.title)}</b>${x.description ? `<br><span class="muted small">${esc(x.description.slice(0, 120))}</span>` : ''}</a>`).join('')}</div>` : ''}
       ${vids.length ? `<h2>Training videos</h2><div class="evcards">${vids.map((v, i) => `<button class="ev vcard" data-v="${i}" style="text-align:left"><div class="im"><img src="${esc(v.thumbnail_url || `https://img.youtube.com/vi/${v.youtube_id}/hqdefault.jpg`)}" alt="" loading="lazy"></div><div class="bd"><b>${esc(v.title)}</b><span class="muted small">${esc(v.category || '')}</span></div></button>`).join('')}</div><p><a href="#/videos"><u>See the full training library</u></a></p><dialog id="dvd" class="vd"><button class="ibtn x ghost" id="dvx" aria-label="Close">✕</button><div class="vf" id="dvf"></div><h3 id="dvt"></h3></dialog>` : ''}`
     document.querySelectorAll('[data-dev]').forEach(b => b.onclick = () => showEvent(devs[+b.dataset.dev]))
     const dv = document.getElementById('dvd')
