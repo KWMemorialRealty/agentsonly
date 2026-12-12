@@ -130,17 +130,21 @@ export async function renderMyEvents(c) {
 export async function renderSettings(c) {
   const { sb, app, esc, me } = c
   if (!me) { app.innerHTML = '<div class="empty"><h2 style="display:block">Sign in to see your settings</h2><a class="btn" href="#/login">Sign in</a></div>'; return }
-  const { data: p } = await sb.from('email_preferences').select('status').eq('contact_id', me.id).maybeSingle()
-  const on = p?.status === 'subscribed'
-  app.innerHTML = `<div class="ph"><div><h1>Settings</h1></div></div><div class="card" style="max-width:640px"><h3 style="margin-top:0">Office emails</h3><p>Open house exchange, off-market listings and the daily education update go to <b>${esc(me.email)}</b>.</p>
-    <p>Status: <b>${on ? 'Receiving' : 'Unsubscribed'}</b></p><p><button id="t" class="${on ? 'ghost' : ''}">${on ? 'Unsubscribe' : 'Resubscribe'}</button></p><p id="msg"></p>
-    <p class="muted small">Active KW Memorial agents are expected to receive office messages. Unsubscribing here is honored immediately.</p></div>
+  const { data: p } = await sb.from('email_preferences').select('status,agent_msgs,leader_msgs').eq('contact_id', me.id).maybeSingle()
+  const rows = [
+    ['status', 'Daily emails', 'Open house exchange, exclusives and the daily education update.', p?.status === 'subscribed'],
+    ['leader_msgs', 'Leadership and brokerage messages', 'Important news sent by market center leadership.', p?.leader_msgs !== false],
+    ['agent_msgs', 'Messages from other agents', 'Buyer needs, referrals and notes from agents (limited to 2 per agent each week).', p?.agent_msgs !== false]]
+  app.innerHTML = `<div class="ph"><div><h1>Settings</h1></div></div><div class="card" style="max-width:640px"><h3 style="margin-top:0">Email</h3><p>Sent to <b>${esc(me.email)}</b>. Turn each kind on or off on its own.</p>
+    ${rows.map(([k, t, d, on]) => `<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)"><div><b>${t}</b><br><span class="muted small">${d}</span></div><button type="button" class="${on ? 'ghost' : ''}" data-em="${k}" data-on="${on ? 1 : 0}">${on ? 'Turn off' : 'Turn on'}</button></div>`).join('')}
+    <p id="msg" class="small"></p><p class="muted small" style="margin-bottom:0">Active KW Memorial agents are expected to receive office messages. Changes are honored immediately.</p></div>
     <div class="card" style="max-width:640px" id="pushcard"><h3 style="margin-top:0">Phone and computer notifications</h3><p class="muted small">Loading…</p></div>`
-  document.getElementById('t').onclick = async () => {
-    const next = on ? 'unsubscribed' : 'subscribed'
-    const { error } = await sb.from('email_preferences').update({ status: next, ...(next === 'unsubscribed' ? { unsubscribed_at: new Date().toISOString() } : { opted_in_at: new Date().toISOString() }) }).eq('contact_id', me.id)
+  document.querySelectorAll('[data-em]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.em, turnOn = b.dataset.on !== '1'
+    const patch = k === 'status' ? { status: turnOn ? 'subscribed' : 'unsubscribed', ...(turnOn ? { opted_in_at: new Date().toISOString() } : { unsubscribed_at: new Date().toISOString() }) } : { [k]: turnOn }
+    const { error } = await sb.from('email_preferences').update(patch).eq('contact_id', me.id)
     error ? (document.getElementById('msg').textContent = error.message) : renderSettings(c)
-  }
+  })
   const pm = await import('./push.js'); const box = document.getElementById('pushcard')
   const drawPush = async () => {
     const st = await pm.status(sb)

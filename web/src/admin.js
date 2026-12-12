@@ -18,6 +18,7 @@ export async function renderAdmin(ctx, tab = 'events') {
     ['creds', 'Credentials', 'People', 'Licenses, certifications and designations you track for agents.'],
     ...(isSuper ? [['roles', 'Admins', 'People', 'Choose who is a super user, full admin or content admin.'], ['activity', 'Admin activity', 'People', 'History of what every admin changed: who, what, when. Super users only.']] : []),
     ['events', 'Events', 'Events and rooms', 'Create events with RSVPs, capacity and price. Check people in on the day.'],
+    ['message', 'Email all agents', 'People', 'Send an email from you to every active agent who has leadership messages turned on. Replies come to you.'],
     ['pushevent', 'Put an event on a page', 'Events and rooms', 'If a department or division page does not pick up an event by itself, choose the event and the pages it should appear on.'],
     ['attendance', 'Attendance', 'Events and rooms', 'Confirm who really attended Google Calendar sessions. Saved on each private agent record.'],
     ['bookings', 'Bookings', 'Events and rooms', 'Conference room bookings: see, move or cancel any booking.'],
@@ -378,6 +379,7 @@ export async function renderAdmin(ctx, tab = 'events') {
 
   if (tab === 'showing') { const m = await import('./showing.js'); return m.adminShowing(ctx, head) }
 
+  if (tab === 'message') { const m = await import('./messages.js'); return m.renderSend(ctx, head) }
   if (tab === 'pushevent') {
     const [{ data: ds }, { data: ev }] = await Promise.all([sb.from('departments').select('slug,name,kind,event_titles').order('sort_order'), sb.from('calendar_events').select('title,starts_at').gte('ends_at', new Date().toISOString()).order('starts_at').limit(1500)])
     const seen = new Map(); (ev || []).forEach(e => { const t = e.title.trim(); if (t && !/^private event/i.test(t) && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), { t, d: e.starts_at }) })

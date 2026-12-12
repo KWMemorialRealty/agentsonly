@@ -13,7 +13,7 @@ export async function fillPage(slug, body, c) {
     const now = new Date().toISOString()
     const { data: ev } = await sb.from('calendar_events').select('title,starts_at,ends_at,location,url').gte('ends_at', now).or('title.ilike.*committee*,title.ilike.*ALC *,title.ilike.*ALC:*,title.ilike.*leadership council*').order('starts_at').limit(12)
     const meet = (ev || []).length ? `<div class="mtg">${ev.map(e => `<div class="mt"><time>${esc(d(e.starts_at, { weekday: 'short', month: 'short', day: 'numeric' }))}<small>${esc(d(e.starts_at, { hour: 'numeric', minute: '2-digit' }))}</small></time><div><b>${esc(e.title)}</b>${e.location ? `<br><span class="muted small">${esc(e.location)}</span>` : ''}</div></div>`).join('')}</div><p class="muted small"><a href="#/calendar"><u>See the full calendar</u></a></p>` : '<p class="muted">No committee meetings are on the calendar right now. They will show here as soon as they are added.</p>'
-    return body.replace('<!--ALC:ALC-->', `<div class="alc-two"><div><h2>Current ALC</h2>${grid('ALC')}</div><div><h2>ALC Academy</h2><p class="muted" style="margin-top:0">Future leaders training alongside the ALC.</p>${grid('ALC Academy')}</div></div>`).replace('<!--ALC:MEETINGS-->', `<h2>Upcoming committee meetings</h2>${meet}`)
+    return body.replace('<!--ALC:ALC-->', `<h2>Agent Leadership Council (ALC)</h2>${grid('ALC')}<h2>ALC Academy</h2><p class="muted" style="margin-top:0">Future leaders training alongside the ALC.</p>${grid('ALC Academy')}`).replace('<!--ALC:MEETINGS-->', `<h2>Upcoming committee meetings</h2>${meet}`)
   }
   if (slug === 'kwmac') {
     const { data } = await sb.from('contacts').select(COLS).eq('kwmac_board', true).eq('label', 'active_agent').order('last_name')
