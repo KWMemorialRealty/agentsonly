@@ -2,7 +2,7 @@
 const fmtSize = n => !n ? '' : n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'
 const clean = s => String(s).normalize('NFKD').replace(/[^\w.\- ]+/g, '').replace(/\s+/g, ' ').trim() || 'file'
 const icon = d => { const t = (d.mime || d.storage_path || d.external_url || '').toLowerCase(); return /pdf/.test(t) ? '📄' : /sheet|excel|xls|csv/.test(t) ? '📊' : /word|doc/.test(t) ? '📝' : /presentation|ppt/.test(t) ? '📽️' : /image|png|jpe?g|svg/.test(t) ? '🖼️' : d.external_url && /folder/.test(d.external_url) ? '📁' : '📎' }
-const st = { q: '', f: '' }
+const st = { q: '', f: '', open: new Set(), all: null }
 
 // View-only files open inside the site with no download button. (A browser can still save what it displays; this is a convenience, not copy protection.)
 const mimeOf = p => (/\.(pdf)$/i.test(p) ? 'pdf' : /\.(png|jpe?g|gif|webp)$/i.test(p) ? 'img' : /\.(mp4|webm|mov)$/i.test(p) ? 'video' : 'other')
@@ -30,8 +30,8 @@ export async function renderDocuments(c, head = '') {
     const fname = id => folders.find(f => f.id === id)?.name || 'Unfiled'
     const shown = docs.filter(x => (!st.f || x.folder_id === st.f || (st.f === 'none' && !x.folder_id)) && q.every(w => `${x.title} ${x.description || ''} ${fname(x.folder_id)}`.toLowerCase().includes(w)))
     const groups = [...folders.map(f => [f.id, f.name]), ['none', 'Unfiled']].map(([id, name]) => [id, name, shown.filter(x => (x.folder_id || 'none') === id)]).filter(([id, , l]) => l.length || (isAdm && !st.f && !q.length && id !== 'none'))
-    document.getElementById('dl').innerHTML = groups.map(([id, name, l]) => `<h2 style="margin-top:26px">${esc(name)}${isAdm && id !== 'none' ? ` <button class="ghost small" data-rf="${id}" style="font-size:12px;padding:4px 10px">Rename</button> <button class="ghost small" data-df="${id}" style="font-size:12px;padding:4px 10px">Delete folder</button>` : ''}</h2>` +
-      (l.map(x => `<div class="tl"><time style="width:36px;font-size:22px">${icon(x)}</time><div style="flex:1"><a href="#" data-open="${x.id}"><b>${esc(x.title)}</b></a>${x.audience === 'admins' ? ' <span class="tag">Admins only</span>' : ''}${x.allow_download === false ? ' <span class="tag">View only</span>' : ''}${x.external_url && !x.storage_path ? ' <span class="tag">link</span>' : ''}<br><span class="muted small">${esc(x.description || '')} ${fmtSize(x.size_bytes)}</span>${isAdm ? `<br><button class="ghost" data-ed="${x.id}" style="font-size:12px;padding:4px 10px">Edit</button> <button class="ghost" data-rm="${x.id}" style="font-size:12px;padding:4px 10px">Remove</button>` : ''}</div></div>`).join('') || '<p class="muted small">Nothing in this folder yet.</p>')).join('') || '<p class="muted">No documents match.</p>'
+    document.getElementById('dl').innerHTML = groups.map(([id, name, l]) => `<details class="dfold" data-fold="${id}" ${(st.q || st.f || groups.length === 1 || st.open.has(id)) ? 'open' : ''}><summary><span class="dfn">${esc(name)}</span><span class="dfc">${l.length} file${l.length === 1 ? '' : 's'}</span></summary>${isAdm && id !== 'none' ? `<p class="noprint" style="margin:6px 0 10px"><button class="ghost small" data-rf="${id}" style="font-size:12px;padding:4px 10px">Rename folder</button> <button class="ghost small" data-df="${id}" style="font-size:12px;padding:4px 10px">Delete folder</button></p>` : ''}` +
+      (l.map(x => `<div class="tl"><time style="width:36px;font-size:22px">${icon(x)}</time><div style="flex:1"><a href="#" data-open="${x.id}"><b>${esc(x.title)}</b></a>${x.audience === 'admins' ? ' <span class="tag">Admins only</span>' : ''}${x.allow_download === false ? ' <span class="tag">View only</span>' : ''}${x.external_url && !x.storage_path ? ' <span class="tag">link</span>' : ''}<br><span class="muted small">${esc(x.description || '')} ${fmtSize(x.size_bytes)}</span>${isAdm ? `<br><button class="ghost" data-ed="${x.id}" style="font-size:12px;padding:4px 10px">Edit</button> <button class="ghost" data-rm="${x.id}" style="font-size:12px;padding:4px 10px">Remove</button>` : ''}</div></div>`).join('') || '<p class="muted small">Nothing in this folder yet.</p>') + '</details>').join('') || '<p class="muted">No documents match.</p>'
     document.querySelectorAll('[data-fc]').forEach(b => b.classList.toggle('on', b.dataset.fc === st.f))
   }
   const opts = sel => `<option value="">Unfiled</option>${folders.map(f => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}`
@@ -42,6 +42,7 @@ export async function renderDocuments(c, head = '') {
       <p class="muted small" style="margin-top:0">Drag files here, or choose them. You can also upload a whole folder: each subfolder becomes a folder here. Files up to 50 MB each.</p>
       <div id="drop" style="border:2px dashed var(--hlb);border-radius:14px;padding:22px;text-align:center;background:var(--hl)">Drop files here</div>
       <p style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0 0"><label class="btn ghost" style="margin:0;cursor:pointer">Choose files<input id="pf" type="file" multiple hidden></label><label class="btn ghost" style="margin:0;cursor:pointer">Upload a folder<input id="pd" type="file" webkitdirectory multiple hidden></label><span class="muted small">Put new files in:</span><select id="tf" style="width:auto">${opts('')}</select><button class="ghost" id="nf">New folder</button><button class="ghost" id="nl">Add a link</button></p><p id="dmsg" class="small"></p></div>` : ''}
+    <p class="noprint" style="margin:8px 0 0"><button type="button" class="ghost" id="dxa" style="font-size:13px;padding:6px 12px">Expand all</button> <button type="button" class="ghost" id="dca" style="font-size:13px;padding:6px 12px">Collapse all</button></p>
     <div id="dl"></div><dialog id="dd"><form class="pm" id="df" style="text-align:left"><h2 style="display:block;margin:0 0 8px">Edit document</h2><input type="hidden" name="id"><label>Title</label><input name="title" required><label>Description</label><input name="description"><label>Folder</label><select name="folder_id"></select><label>Who can see it</label><select name="audience"><option value="agents">All active agents</option><option value="admins">Admins only</option></select><label>Agents can</label><select name="allow_download"><option value="1">View and download</option><option value="0">View only (files stored on the site: PDFs, images, video)</option></select><p style="display:flex;gap:10px"><button>Save</button><button type="button" class="ghost" id="dc">Cancel</button></p></form></dialog>`
   draw()
   const driveLeft = () => docs.filter(x => x.external_url && !x.storage_path && /drive\.google\.com\/file\/d\/|docs\.google\.com\/document\/d\//.test(x.external_url))
@@ -61,6 +62,9 @@ export async function renderDocuments(c, head = '') {
       e.target.disabled = false; draw()
     }
   }
+  document.getElementById('dl').addEventListener('toggle', e => { const d = e.target.closest?.('details[data-fold]'); if (!d) return; d.open ? st.open.add(d.dataset.fold) : st.open.delete(d.dataset.fold) }, true)
+  document.getElementById('dxa').onclick = () => document.querySelectorAll('#dl details').forEach(d => { d.open = true })
+  document.getElementById('dca').onclick = () => document.querySelectorAll('#dl details').forEach(d => { d.open = false })
   document.getElementById('dq').oninput = e => { st.q = e.target.value; draw() }
   document.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => { st.f = b.dataset.fc; draw() })
   app.onclick = async e => {
