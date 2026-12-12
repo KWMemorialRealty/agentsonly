@@ -17,7 +17,7 @@ export function wireTags(root, name, suggestions) {
   let idx = -1
   const show = () => {
     const q = txt.value.trim().toLowerCase(), mine = have().map(x => x.toLowerCase())
-    const list = all.filter(x => !mine.includes(x.toLowerCase()) && (!q || x.toLowerCase().includes(q))).sort((a, b) => (b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q)) || a.localeCompare(b)).slice(0, 8)
+    const list = all.filter(x => !mine.includes(x.toLowerCase()) && (!q || x.toLowerCase().includes(q))).sort((a, b) => (b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q)) || a.localeCompare(b)).slice(0, 300)
     const exact = all.some(x => x.toLowerCase() === q) || mine.includes(q)
     sg.innerHTML = list.map((x, i) => `<button type="button" data-add="${E(x)}" class="${i === idx ? 'on' : ''}">${E(x)}</button>`).join('') + (q && !exact ? `<button type="button" data-add="${E(txt.value.trim())}" class="new">Add “${E(txt.value.trim())}”</button>` : '')
     sg.hidden = !sg.innerHTML || document.activeElement !== txt
@@ -26,7 +26,7 @@ export function wireTags(root, name, suggestions) {
   txt.addEventListener('focus', show); txt.addEventListener('blur', () => setTimeout(() => { sg.hidden = true }, 150))
   txt.addEventListener('keydown', e => {
     const opts = [...sg.querySelectorAll('button')]
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); idx = Math.max(-1, Math.min(opts.length - 1, idx + (e.key === 'ArrowDown' ? 1 : -1))); opts.forEach((b, i) => b.classList.toggle('on', i === idx)) }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); idx = Math.max(-1, Math.min(opts.length - 1, idx + (e.key === 'ArrowDown' ? 1 : -1))); opts.forEach((b, i) => b.classList.toggle('on', i === idx)); opts[idx]?.scrollIntoView({ block: 'nearest' }) }
     else if (e.key === 'Enter') { e.preventDefault(); add(idx >= 0 && opts[idx] ? opts[idx].dataset.add : txt.value) }
     else if (e.key === 'Backspace' && !txt.value && have().length) set(have().slice(0, -1))
   })
