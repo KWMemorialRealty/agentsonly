@@ -27,7 +27,8 @@ export async function renderAdmin(ctx, tab = 'events') {
     ['courses', 'Courses', 'Site content', 'Build courses with sections and steps. Mark one required.'],
     ['videos', 'Videos', 'Site content', 'Training videos: add from YouTube, set category and publish.'],
     ['links', 'Links', 'Site content', 'Wall of Value links and categories (the Resource Page).'],
-    ['partners', 'Partners', 'Site content', 'Preferred partners: logos, contacts and websites.']]
+    ['partners', 'Partners', 'Site content', 'Preferred partners: logos, contacts and websites.'],
+    ['search', 'Search words', 'Site content', 'Teach search nicknames (comm finds Commission) and see searches that found nothing.']]
   const tabs = META.map(([k, l]) => [k, l])
   const GROUPS = [...new Set(META.map(m => m[2]))]
   const cur = META.find(m => m[0] === tab)
@@ -65,6 +66,18 @@ export async function renderAdmin(ctx, tab = 'events') {
   }
   const chicagoLocal = d => new Date(d).toLocaleString('sv-SE', { timeZone: 'America/Chicago' }).slice(0, 16).replace(' ', 'T')
 
+  if (tab === 'search') {
+    const [{ data: nk }, { data: ms }] = await Promise.all([sb.from('search_nicknames').select('id,word,target').order('word').limit(500), sb.from('search_misses').select('term,n,last_at').order('n', { ascending: false }).limit(40)])
+    app.innerHTML = head + `<div class="card"><h3 style="margin-top:0">Nicknames</h3><p class="muted small">When an agent types the word, search also looks for the target and puts it first. Example: <b>comm</b> finds <b>commission</b>.</p>
+      <form id="nf" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><div><label>Word agents type</label><input name="word" required maxlength="40"></div><div><label>Finds</label><input name="target" required maxlength="80" placeholder="a page, form or link name"></div><button>Add</button></form><p id="msg"></p>
+      <div id="nl">${(nk || []).map(n => `<div class="row" style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #eee"><b>${esc(n.word)}</b> → ${esc(n.target)}<button type="button" class="ghost" style="margin-left:auto" data-nd="${n.id}">Remove</button></div>`).join('') || '<p class="muted small">None yet.</p>'}</div></div>
+      <div class="card"><h3 style="margin-top:0">Searches that found nothing</h3>${(ms || []).length ? (ms || []).map(m => `<div class="row" style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #eee"><b>${esc(m.term)}</b><span class="muted small">${m.n} time${m.n > 1 ? 's' : ''}</span><button type="button" class="ghost" style="margin-left:auto" data-mn="${esc(m.term)}">Make nickname</button><button type="button" class="ghost" data-mx="${esc(m.term)}">Dismiss</button></div>`).join('') : '<p class="muted small">Nothing yet. Words people search for without a result will show here.</p>'}</div>`
+    document.getElementById('nf').onsubmit = async e => { e.preventDefault(); const f = fv(e.target); const { error } = await sb.from('search_nicknames').insert({ word: f.word.trim().toLowerCase(), target: f.target.trim() }); if (error) return msg(error.message, 1); renderAdmin(ctx, 'search') }
+    document.querySelectorAll('[data-nd]').forEach(b => b.onclick = async () => { await sb.from('search_nicknames').delete().eq('id', b.dataset.nd); renderAdmin(ctx, 'search') })
+    document.querySelectorAll('[data-mx]').forEach(b => b.onclick = async () => { await sb.from('search_misses').delete().eq('term', b.dataset.mx); renderAdmin(ctx, 'search') })
+    document.querySelectorAll('[data-mn]').forEach(b => b.onclick = () => { const f = document.getElementById('nf'); f.word.value = b.dataset.mn; f.target.focus(); f.scrollIntoView({ block: 'center' }) })
+    return
+  }
   if (tab === 'events') {
     const { data } = await sb.from('events').select('*').order('starts_at', { ascending: false }).limit(50)
     app.innerHTML = head + `<form class="card" id="f"><h3 style="margin-top:0" id="ft">New event</h3><input type="hidden" name="id">

@@ -270,7 +270,22 @@ async function glances() {
   return `<div class="glances">${box('Open houses this week', '#/openhouses', ohRows, 'No open houses scheduled yet. Add one from the Open House Exchange.', 'oh')}${box('Newest exclusives', '#/offmarket', omRows, 'Nothing posted right now.', 'exclusives')}</div>`
 }
 
-async function runSearch(q) {
+let NICKS = null
+async function nicknames() {
+  if (NICKS) return NICKS
+  const { data } = await sb.from('search_nicknames').select('word,target').limit(500)
+  return (NICKS = data || [])
+}
+const normT = t => String(t || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/s\b/g, '').trim()
+function scoreOf(title, q) {
+  const t = String(title || '').toLowerCase(), w = q.toLowerCase()
+  if (t === w) return 100
+  if (t.startsWith(w)) return 80
+  if (t.split(/\W+/).some(x => x.startsWith(w))) return 60
+  if (t.includes(w)) return 40
+  return 20
+}
+async function searchOne(q, bonus) {
   const like = `%${q.replace(/[%,]/g, ' ')}%`
   const [ev, cal, vid, par, wov, docs, pg, dit, crs, ppl] = await Promise.all([
     sb.from('events').select('slug,title,starts_at').ilike('title', like).gte('ends_at', new Date().toISOString()).limit(5),
@@ -284,23 +299,46 @@ async function runSearch(q) {
     sb.from('courses').select('slug,title').eq('published', true).ilike('title', like).limit(4),
     sb.from('contacts').select('first_name,last_name,job_title,staff_title').eq('show_in_directory', true).or(`first_name.ilike.${like},last_name.ilike.${like}`).limit(5),
   ])
-  const ql = q.toLowerCase(); const tools = HELP_TASKS.filter(([l, , k]) => `${l} ${k}`.toLowerCase().split(/\W+/).some(w => w.startsWith(ql)) || `${l} ${k}`.toLowerCase().includes(ql)).slice(0, 5)
-  const sec = (t, items) => items.length ? `<div class="sr"><div class="lbl2">${t}</div>${items.join('')}</div>` : ''
-  const a = (h, t, sub, ext) => `<a href="${esc(h)}" ${ext ? 'target="_blank" rel="noopener"' : ''}><b>${esc(t)}</b><span class="muted small"> ${esc(sub || '')}</span></a>`
-  const html = [
-    sec('Where to go', tools.map(([l, h]) => a(h, l, ''))),
-    sec('Agents', (ppl.data || []).map(p => a('#/agents?q=' + encodeURIComponent(p.first_name + ' ' + p.last_name), p.first_name + ' ' + p.last_name, p.staff_title || p.job_title))),
-    sec('Documents', (docs.data || []).map(x => a('#/doc/' + x.id, x.title, x.description))),
-    sec('Pages', (pg.data || []).map(x => a('#/page/' + x.slug, x.title))),
-    sec('Courses', (crs.data || []).map(x => a('#/courses', x.title))),
-    sec('Help and department links', (dit.data || []).map(x => a(/^https?:/i.test(x.url || '') ? x.url : (x.url || '#/'), x.title, x.description, /^https?:/i.test(x.url || '')))),
-    sec('Events', (ev.data || []).map(e => a('#/event/' + e.slug, e.title, fDay(e.starts_at)))),
-    sec('Calendar', (cal.data || []).map(c => a(c.url && safeUrl(c.url) !== '#' ? c.url : '#/calendar', c.title, fFull(c.starts_at), !!c.url))),
-    sec('Training videos', (vid.data || []).map(v => a(safeUrl(v.youtube_url), v.title, v.category, true))),
-    sec('Preferred partners', (par.data || []).map(x => a(x.website && safeUrl(x.website) !== '#' ? x.website : '#/partners', x.name, x.category, !!x.website))),
-    sec('Resources', (wov.data || []).map(l => a(/^https?:/i.test(l.url || '') ? l.url : '#/wall', l.title, l.description, /^https?:/i.test(l.url || '')))),
-  ].join('')
-  return html || '<p class="muted small" style="padding:10px">No matches. Try a shorter word.</p>'
+  const ql = q.toLowerCase()
+  const tools = HELP_TASKS.filter(([l, , k]) => `${l} ${k}`.toLowerCase().split(/\W+/).some(w => w.startsWith(ql)) || `${l} ${k}`.toLowerCase().includes(ql)).slice(0, 5)
+  const web = h => /^https?:/i.test(h || '')
+  const it = (g, t, sub, h, ext, sc) => ({ g, t, sub: sub || '', h, ext: !!ext, sc: (sc ?? scoreOf(t, q)) + (bonus || 0) + (/^tel:/i.test(h) ? 15 : 0) })
+  return [
+    ...tools.map(([l, h, k]) => it('Where to go', l, '', h, false, l.toLowerCase().includes(ql) ? scoreOf(l, q) : 30)),
+    ...(ppl.data || []).map(p => it('Agents', p.first_name + ' ' + p.last_name, p.staff_title || p.job_title, '#/agents?q=' + encodeURIComponent(p.first_name + ' ' + p.last_name), false)),
+    ...(docs.data || []).map(x => it('Documents', x.title, x.description, '#/doc/' + x.id, false)),
+    ...(pg.data || []).map(x => it('Pages', x.title, '', '#/page/' + x.slug, false)),
+    ...(crs.data || []).map(x => it('Courses', x.title, '', '#/courses', false)),
+    ...(dit.data || []).map(x => it('Help and department links', x.title, x.description, web(x.url) || /^(tel|mailto):/i.test(x.url || '') ? x.url : (x.url || '#/'), web(x.url))),
+    ...(ev.data || []).map(e => it('Events', e.title, fDay(e.starts_at), '#/event/' + e.slug, false)),
+    ...(cal.data || []).map(c => it('Calendar', c.title, fFull(c.starts_at), c.url && safeUrl(c.url) !== '#' ? c.url : '#/calendar', !!c.url)),
+    ...(vid.data || []).map(v => it('Training videos', v.title, v.category, safeUrl(v.youtube_url), true)),
+    ...(par.data || []).map(x => it('Preferred partners', x.name, x.category, x.website && safeUrl(x.website) !== '#' ? x.website : '#/partners', !!x.website)),
+    ...(wov.data || []).map(l => it('Resources', l.title, l.description, web(l.url) || /^(tel|mailto):/i.test(l.url || '') ? l.url : '#/wall', web(l.url))),
+  ]
+}
+function actionLabel(x) {
+  if (/^tel:/i.test(x.h)) { let n = x.h.replace(/\D/g, ''); if (n.length === 11 && n[0] === '1') n = n.slice(1); return 'Call ' + (n.length === 10 ? `${n.slice(0, 3)}-${n.slice(3, 6)}-${n.slice(6)}` : n) }
+  if (/^mailto:/i.test(x.h)) return 'Email'
+  if (x.h.startsWith('#/doc/')) return 'View'
+  return x.ext ? 'Open ↗' : 'Open'
+}
+async function runSearch(q) {
+  const ql = q.toLowerCase(), nk = await nicknames()
+  const targets = [...new Set(nk.filter(n => n.word.toLowerCase() === ql).map(n => n.target))]
+  const lists = await Promise.all([searchOne(q, 0), ...targets.map(t => searchOne(t, 50))])
+  const seen = new Set(), all = []
+  for (const x of lists.flat().sort((a, b) => b.sc - a.sc)) { const k = x.g + '|' + x.h + '|' + normT(x.t); if (!seen.has(k)) { seen.add(k); all.push(x) } }
+  if (!all.length) {
+    if (q.length >= 3) sb.rpc('log_search_miss', { t: q }).then(() => {}, () => {})
+    return `<div class="sr nomatch"><b>Nothing for “${esc(q)}”.</b><p class="muted small" style="margin:6px 0">Try a shorter word, or browse by what you need to do.</p><p style="margin:0"><a href="#/help"><b>Browse Resources</b></a> · <a href="#/documents">Documents</a> · <a href="#/agents">Directory</a></p><p class="muted small" style="margin:8px 0 0">We note what people look for and add missing words.</p></div>`
+  }
+  const best = all[0], bn = normT(best.t)
+  const rest = all.slice(1).filter(x => normT(x.t) !== bn || x.g !== best.g)
+  const order = ['Where to go', 'Agents', 'Documents', 'Pages', 'Courses', 'Help and department links', 'Events', 'Calendar', 'Training videos', 'Preferred partners', 'Resources']
+  const a = x => `<a href="${esc(x.h)}" ${x.ext ? 'target="_blank" rel="noopener"' : ''}><b>${esc(x.t)}</b><span class="muted small"> ${esc(x.sub)}</span></a>`
+  const bestHtml = `<div class="sr bestm"><div class="lbl2">Best match</div><a class="bm" href="${esc(best.h)}" ${best.ext ? 'target="_blank" rel="noopener"' : ''}><span><b>${esc(best.t)}</b><small class="muted"> ${esc(best.sub || best.g)}</small></span><span class="bmgo">${esc(actionLabel(best))}</span></a></div>`
+  return bestHtml + order.map(g => { const items = rest.filter(x => x.g === g); return items.length ? `<div class="sr"><div class="lbl2">${g}</div>${items.map(a).join('')}</div>` : '' }).join('')
 }
 
 function openSearch() {
@@ -449,6 +487,7 @@ const routes = {
     const shown = TILES.filter(t => tileEdit ? true : (vis.includes(t[0]) && !p.includes(t[0])))
     const editTile = ([t, h, i]) => `<div class="tilewrap"><button type="button" class="tile tsel ${vis.includes(t) ? 'on' : ''}" data-vis="${esc(t)}" aria-pressed="${vis.includes(t)}">${ic(i)}<span>${t}</span><b class="chk">${vis.includes(t) ? '✓' : ''}</b></button></div>`
     app.innerHTML = `<div class="hello"><div class="date">${d(new Date(), { weekday: 'long', month: 'long', day: 'numeric' })}</div><h1>${greet()}${me?.first_name ? ', ' + esc(me.first_name) : ''}!</h1></div>
+      ${me || PREVIEW ? `<button type="button" id="gsopen" class="homesearch">${ic('search')}<span>Search anything: forms, hotline, logos, people</span><kbd>/</kbd></button>` : ''}
       ${me && !welcomed() ? `<div class="card welcome"><b>Welcome to Agents Only.</b> Three quick things to try:<ol><li><b>Search</b> for anything from the top of any page, or press <b>/</b>.</li><li>Tap the <b>★</b> on a shortcut to pin it right under the search bar.</li><li>Tap <b>Customize</b> to pick the shortcuts you use.</li></ol><button type="button" id="wdone">Got it</button></div>` : ''}
       ${open ? (me ? '' : '<div class="card"><b>Preview.</b> This is a look at the new agent hub. Real sign-in and personal data are switched on later.</div>') : '<div class="card"><b>Agents:</b> <a href="#/login"><u>sign in</u></a> to open the whole hub. Events below are open to everyone.</div>'}
       ${ann ? `<div class="annwrap">${ann}</div>` : ''}
