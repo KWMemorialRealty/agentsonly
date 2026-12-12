@@ -40,9 +40,9 @@ export async function renderDocuments(c, head = '') {
     box.innerHTML = `<b>${driveLeft().length} file${driveLeft().length === 1 ? '' : 's'} still open from Google Drive.</b><p class="muted small" style="margin:4px 0 10px">Copy them onto the site so they live here and keep working if the Drive link ever changes. Each file must be shared in Drive as "Anyone with the link".</p><button id="d2s">Copy Drive files onto the site</button> <span class="muted small" id="d2m"></span>`
     document.getElementById('dl').before(box)
     document.getElementById('d2s').onclick = async e => {
-      e.target.disabled = true; let ok = 0; const bad = []
-      for (const x of driveLeft()) {
-        document.getElementById('d2m').textContent = `Copying ${ok + bad.length + 1} of ${ok + bad.length + driveLeft().length - bad.length}… ${x.title}`
+      e.target.disabled = true; let ok = 0; const bad = [], todo = driveLeft()
+      for (const x of todo) {
+        document.getElementById('d2m').textContent = `Copying ${ok + bad.length + 1} of ${todo.length}… ${x.title}`
         const { data: r, error } = await sb.functions.invoke('docs-import', { body: { id: x.id } })
         let err = r?.error; if (!err && error) { try { err = (await error.context.json()).error } catch { err = error.message } }
         if (err) bad.push(x.title + ': ' + err); else { ok++; x.storage_path = r.path; x.external_url = null }
