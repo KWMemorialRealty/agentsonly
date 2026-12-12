@@ -51,18 +51,38 @@ const ic = k => `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin
 // One menu drives the desktop dropdowns, the phone drawer and the page links. [label, href, sub-label?]
 const MENU = [
   ['Departments', null, [
-    ['All departments and divisions', '#/dept', 'Who to ask and everything each offers'], ['Accounting', '#/dept/accounting'], ['Agent Success', '#/dept/agent-success'],
-    ['Marketing, Events & Operations', '#/dept/marketing'], ['Risk & Compliance', '#/dept/compliance'], ['Technology', '#/dept/technology'], ['Luxury', '#/dept/luxury', 'Division'], ['Commercial', '#/dept/commercial', 'Division'], ['International', '#/dept/international', 'Division'], ['Preferred Partners', '#/partners', 'Lenders, title, inspectors and more']]],
-  ['Calendar', null, [['Calendar', '#/calendar', 'List, month and print'], ['Events', '#/events', 'Register for classes and events']]],
+    ['All departments and divisions', '#/dept', 'Who to ask, and everything each team offers'],
+    ['Accounting', '#/dept/accounting', 'Commission, transaction and billing questions'],
+    ['Agent Success', '#/dept/agent-success', 'Onboarding, coaching and orientation'],
+    ['Marketing, Events & Operations', '#/dept/marketing', 'Branding, events and office operations'],
+    ['Risk & Compliance', '#/dept/compliance', 'Contracts, compliance and legal help'],
+    ['Technology', '#/dept/technology', 'KW Command, tools and tech support'],
+    ['Luxury', '#/dept/luxury', 'Division · elevated marketing and events'],
+    ['Commercial', '#/dept/commercial', 'Division · commercial deals and resources'],
+    ['International', '#/dept/international', 'Division · global clients and referrals'],
+    ['Preferred Partners', '#/partners', 'Lenders, title, inspectors and more with agent offers']]],
+  ['Calendar', null, [['Calendar', '#/calendar', 'What is happening now and next: list, month, print'], ['Events', '#/events', 'Register for classes and events']]],
   ['Reserve', '#/reserve', null],
   ['Documents', '#/documents', null],
   ['Directory', '#/agents', null],
   ['Office Information', null, [
-    ['Office Information', '#/page/office'], ['Brokerage Information', '#/page/brokerage'], ['Leadership', '#/page/leadership'], ['Agent Leadership Council', '#/page/alc'],
-    ['Culture', '#/page/culture'], ['KW MAC', '#/page/kwmac'], ['MVVBP', '#/page/mvvbp']]],
+    ['Office Information', '#/page/office', 'Hours, address, and how the office works'],
+    ['Brokerage Information', '#/page/brokerage', 'Splits, caps, fees and policies'],
+    ['Leadership', '#/page/leadership', 'Our leaders and support team'],
+    ['Agent Leadership Council', '#/page/alc', 'Your peers who guide the office, and their committees'],
+    ['Culture', '#/page/culture', 'What we stand for and how we show up'],
+    ['KW MAC', '#/page/kwmac', 'Market Center Advisory Council'],
+    ['MVVBP', '#/page/mvvbp', 'Mission, vision, values, beliefs, perspective'],
+    ['Road Map', '#/page/roadmap', 'The path from new agent to thriving business']]],
   ['Resources', null, [
-    ['All resources', '#/help', 'Everything, by what you need to do'], ['Open House Exchange', '#/openhouses'], ['Showing Agents', '#/showing', 'Find, rate or become a showing agent'], ['Memorial Exclusives', '#/offmarket', 'Off-market listings'], ['Courses', '#/courses'], ['Training Videos', '#/videos'],
-    ['Resource Page', '#/wall'], ['KW Logos', '#/documents?f=cb802a5e-7214-4d5f-9081-236d8837769b', 'Logo files for every division'], ['Safety', '#/page/safety'], ['Road Map', '#/page/roadmap']]],
+    ['All resources', '#/help', 'Every link and form, by what you need to do'],
+    ['Open House Exchange', '#/openhouses', 'Host or find open houses'],
+    ['Showing Agents', '#/showing', 'Find, rate or become a showing agent'],
+    ['Memorial Exclusives', '#/offmarket', 'Off-market listings, agents only'],
+    ['Courses', '#/courses', 'Required and optional training'],
+    ['Training Videos', '#/videos', 'Watch on your schedule'],
+    ['KW Logos', '#/documents?f=cb802a5e-7214-4d5f-9081-236d8837769b', 'Logo files for every division'],
+    ['Safety', '#/page/safety', 'Emergency help and safe-showing habits']]],
   ['Command', 'https://agent.kw.com', null],
 ]
 const PAGES = { leadership: 'Leadership', culture: 'Culture', kwmac: 'KW MAC', mvvbp: 'MVVBP', roadmap: 'Road Map', matterport: '3D Tours', 'marketing-services': 'Marketing + Branding', safety: 'Safety', alc: 'Agent Leadership Council', brokerage: 'Brokerage Information', documents: 'Documents', office: 'Office Information' }
@@ -74,7 +94,7 @@ const TILES = [
   ['Departments', '#/dept', 'office'], ['Office Information', '#/page/office', 'resources'], ['Open Houses', '#/openhouses', 'oh'], ['Memorial Exclusives', '#/offmarket', 'exclusives'], ['Courses', '#/courses', 'school'], ['Resources', '#/help', 'help'],
   ['Events', '#/events', 'events'], ['Command', 'https://agent.kw.com', 'command'], ['Preferred Partners', '#/partners', 'handshake'], ['Training Videos', '#/videos', 'play'],
   ['Get Paid', '#/dept/accounting', 'pay'], ['Compliance', '#/dept/compliance', 'shield'], ['Tech Help', '#/dept/technology', 'tech'],
-  ['Community', '#/wall/Community and social', 'group'],
+  ['Community', '#/help/Community and social', 'group'],
 ]
 
 const c0 = { isAdmin: false }
@@ -314,7 +334,7 @@ async function searchOne(q, bonus) {
     ...(cal.data || []).map(c => it('Calendar', c.title, fFull(c.starts_at), c.url && safeUrl(c.url) !== '#' ? c.url : '#/calendar', !!c.url)),
     ...(vid.data || []).map(v => it('Training videos', v.title, v.category, safeUrl(v.youtube_url), true)),
     ...(par.data || []).map(x => it('Preferred partners', x.name, x.category, x.website && safeUrl(x.website) !== '#' ? x.website : '#/partners', !!x.website)),
-    ...(wov.data || []).map(l => it('Resources', l.title, l.description, web(l.url) || /^(tel|mailto):/i.test(l.url || '') ? l.url : '#/wall', web(l.url))),
+    ...(wov.data || []).map(l => it('Resources', l.title, l.description, web(l.url) || /^(tel|mailto):/i.test(l.url || '') ? l.url : '#/help', web(l.url))),
   ]
 }
 function actionLabel(x) {
@@ -508,7 +528,7 @@ const routes = {
     wireHub(); wireHome()
   },
 
-  async help() {
+  async help(name) {
     if (!need()) return
     const G = [
       ['Get paid', 'doc', [['Commission and transaction forms', '#/dept/accounting'], ['Accounting team', '#/dept/accounting']]],
@@ -519,10 +539,26 @@ const routes = {
       ['Stay safe', 'shield', [['Safety resources', '#/page/safety']]],
       ['Grow your business', 'school', [['Courses', '#/courses'], ['Training videos', '#/videos'], ['Preferred partners', '#/partners']]],
       ['Meet the team', 'agents', [['Agent directory', '#/agents'], ['Showing agents', '#/showing'], ['Divisions', '#/divisions'], ['Leadership', '#/page/leadership'], ['Agent Leadership Council', '#/page/alc'], ['All departments', '#/dept']]],
-      ['About the office', 'office', [['Office information', '#/page/office'], ['Brokerage information', '#/page/brokerage'], ['Culture', '#/page/culture'], ['KW MAC', '#/page/kwmac'], ['Resource page', '#/wall']]],
+      ['About the office', 'office', [['Office information', '#/page/office'], ['Brokerage information', '#/page/brokerage'], ['Culture', '#/page/culture'], ['KW MAC', '#/page/kwmac']]],
     ]
-    app.innerHTML = `<h1>Resources</h1><p class="muted" style="margin:-4px 0 16px">Pick what you need to do. Or <a href="#/" id="hsr"><u>search everything</u></a>.</p><div class="helpgrid">${G.map(([t, i, links]) => `<section class="card help"><h3>${ic(i)}${t}</h3>${links.map(([a, h, s]) => lk(a, h, s)).join('')}</section>`).join('')}</div>`
-    document.getElementById('hsr').onclick = e => { e.preventDefault(); openSearch() }
+    const [{ data: cats }, { data: links }] = await Promise.all([sb.from('wall_of_value_categories').select('id,name,sort_order').order('sort_order'), sb.from('wall_of_value_links').select('category_id,title,url,description').eq('active', true).order('sort_order')])
+    const href = u => /^https?:|^tel:|^mailto:/i.test(u || '') ? [esc(u), 'target="_blank" rel="noopener"'] : /^#\//.test(u || '') ? [esc(u), ''] : ['#', '']
+    const only = name ? decodeURIComponent(name) : ''
+    const wallHtml = (cats || []).map(c => { const ls = (links || []).filter(l => l.category_id === c.id); if (!ls.length) return ''
+      return `<section class="wsec" data-c="${esc(c.name)}" ${only && c.name !== only ? 'hidden' : ''}><h2>${esc(c.name)}</h2><div class="grid">${ls.map(l => { const [h, t] = href(l.url); return `<a class="card wl" href="${h}" ${t} data-s="${esc((l.title + ' ' + (l.description || '') + ' ' + c.name).toLowerCase())}"><b>${esc(l.title)}</b><br><span class="muted small">${esc(l.description || '')}</span></a>` }).join('')}</div></section>` }).join('')
+    app.innerHTML = `<div class="ph"><div><h1>Resources</h1><p class="sub">Everything in one place: pick what you need to do, or search every link and form.</p></div>${c0.isAdmin ? '<a class="btn ghost" href="#/admin/links">Edit links</a>' : ''}</div>
+      <div class="bar"><input id="hq" type="search" placeholder="Search every resource" autocomplete="off" aria-label="Search resources"></div><p class="muted small" id="hn"></p>
+      <div id="hg"><h2>What do you need to do?</h2><div class="helpgrid">${G.map(([t, i, links]) => `<section class="card help"><h3>${ic(i)}${t}</h3>${links.map(([a, h, s]) => lk(a, h, s)).join('')}</section>`).join('')}</div></div>
+      <div class="chips" style="margin-top:22px" id="wch"><button class="chip ${only ? '' : 'on'}" data-w="">All links</button>${(cats || []).filter(c => (links || []).some(l => l.category_id === c.id)).map(c => `<button class="chip ${only === c.name ? 'on' : ''}" data-w="${esc(c.name)}">${esc(c.name)}</button>`).join('')}</div>
+      <div id="wl">${wallHtml}</div>`
+    const hq = document.getElementById('hq')
+    const filter = () => { const q = hq.value.trim().toLowerCase(), on = document.querySelector('#wch .on')?.dataset.w || ''; let n = 0
+      document.getElementById('hg').hidden = !!q || !!on
+      document.querySelectorAll('.wsec').forEach(sec => { let any = false; sec.querySelectorAll('.wl').forEach(a => { const ok = !q || a.dataset.s.includes(q); a.hidden = !ok; if (ok) { any = true; n++ } }); sec.hidden = !any || (!!on && sec.dataset.c !== on) })
+      document.getElementById('hn').textContent = q ? `${n} result${n === 1 ? '' : 's'}` : '' }
+    hq.oninput = filter
+    document.querySelectorAll('#wch [data-w]').forEach(b => b.onclick = () => { document.querySelectorAll('#wch .chip').forEach(x => x.classList.toggle('on', x === b)); filter() })
+    filter()
   },
 
   async calendar() {
@@ -678,13 +714,15 @@ const routes = {
 
   async reserve() {
     if (!need()) return
+    const rstat = me ? Object.fromEntries(((await sb.rpc('room_status')).data || []).map(x => [x.room_id, x])) : {}
+    const stat = id => { const x = rstat[id]; if (!x) return ''; const t = v => fTime(v); return x.busy ? `<span class="rs busy">● In use${x.busy_until ? ' until ' + t(x.busy_until) : ''}</span>` : `<span class="rs free">● Available now${x.next_start ? ' · next booking ' + t(x.next_start) : ''}</span>` }
     const [{ data: rooms }, { data: bk }] = await Promise.all([sb.from('rooms').select('id,name,notes,image_url,default_minutes').eq('active', true).order('name'), sb.from('bookings').select('id,room_id,contact_id,title,during,status').eq('status', 'confirmed').order('created_at', { ascending: false }).limit(300)])
     const rn = Object.fromEntries((rooms || []).map(r => [r.id, r.name]))
     const parse = s => { const m = /[\[(]"?([^,"]+)"?,"?([^,")\]]+)/.exec(s); return m ? [m[1], m[2]] : [] }
     const mine = (bk || []).map(b => ({ b, r: parse(b.during) })).filter(({ r }) => r[1] && new Date(r[1]) > new Date()).sort((x, y) => new Date(x.r[0]) - new Date(y.r[0]))
     const today = d(new Date(), { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/(\d+)\/(\d+)\/(\d+)/, '$3-$1-$2')
     app.innerHTML = `<div class="ph"><div><h1>Reserve</h1><p class="sub">Pick a room, choose a time, done. Book any day, any time.</p></div></div>${!me ? lockedNote('You can browse the rooms here; booking opens after sign-in.') : ''}
-      <div class="evcards">${(rooms || []).map(r => `<div class="ev"><div class="im">${r.image_url ? `<img src="${esc(r.image_url)}" alt="" loading="lazy">` : ''}</div><div class="bd"><b>${esc(r.name)}</b><span class="muted small">${r.default_minutes >= 60 ? r.default_minutes / 60 + ' hr' : r.default_minutes + ' min'} booking</span>${me ? `<br><button data-book="${r.id}" style="margin-top:8px">Book</button>` : ''}</div></div>`).join('') || empty('Rooms will be added soon.')}</div>
+      <div class="evcards">${(rooms || []).map(r => `<div class="ev"><div class="im">${r.image_url ? `<img src="${esc(r.image_url)}" alt="" loading="lazy">` : ''}</div><div class="bd"><b>${esc(r.name)}</b>${stat(r.id)}<span class="muted small">${r.default_minutes >= 60 ? r.default_minutes / 60 + ' hr' : r.default_minutes + ' min'} booking</span>${me ? `<br><button data-book="${r.id}" style="margin-top:8px">Book</button>` : ''}</div></div>`).join('') || empty('Rooms will be added soon.')}</div>
       <dialog id="dlg"><form class="pm" id="f" style="text-align:left"><h2 id="rt" style="display:block;margin:0 0 8px"></h2><input type="hidden" name="room"><p class="small" id="bas" style="background:#f6f6f6;border-radius:8px;padding:8px 10px;margin:0 0 8px"></p><div id="forwrap" hidden><label>Book for (team member)</label><input id="who" list="whol" placeholder="Start typing a name, or leave blank for yourself" autocomplete="off"><datalist id="whol"></datalist></div><label>Date</label><input type="date" name="day" required min="${today}" value="${today}">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><label>Start</label><div style="display:flex;gap:6px"><select name="h" required aria-label="Hour">${[12,1,2,3,4,5,6,7,8,9,10,11].map(h => `<option ${h === 9 ? 'selected' : ''}>${h}</option>`).join('')}</select><select name="mi" aria-label="Minute">${['00','15','30','45'].map(m => `<option>${m}</option>`).join('')}</select><select name="ap" aria-label="AM or PM"><option>AM</option><option>PM</option></select></div></div><div><label>Length</label><select name="len">${[[15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [180, '3 hours'], [240, '4 hours']].map(([m, l]) => `<option value="${m}">${l}</option>`).join('')}</select></div></div>
         <p><button>Book it</button> <button type="button" class="ghost" id="cl">Cancel</button></p><p id="msg"></p></form></dialog>
@@ -820,18 +858,7 @@ const routes = {
       const st = () => { document.getElementById('dvf').innerHTML = '' }; document.getElementById('dvx').onclick = () => dv.close(); dv.addEventListener('close', st); dv.addEventListener('click', e => { if (e.target === dv) dv.close() }) }
   },
 
-  async wall(name) {
-    if (!need()) return
-    const [{ data: cats }, { data: links }] = await Promise.all([sb.from('wall_of_value_categories').select('id,name,sort_order').order('sort_order'), sb.from('wall_of_value_links').select('category_id,title,url,description').eq('active', true).order('sort_order')])
-    const pick = name ? (cats || []).filter(c => c.name === decodeURIComponent(name)) : cats || []
-    const href = u => /^https?:|^tel:|^mailto:/i.test(u || '') ? [esc(u), 'target="_blank" rel="noopener"'] : /^#\//.test(u || '') ? [esc(u), ''] : ['#', '']
-    const draw = () => { const q = document.getElementById('q').value.trim().toLowerCase(); let n = 0
-      document.getElementById('wl').innerHTML = pick.map(c => { const ls = (links || []).filter(l => l.category_id === c.id && (!q || `${l.title} ${l.description || ''} ${c.name}`.toLowerCase().includes(q))); n += ls.length; if (!ls.length) return ''
-        return `${name ? '' : `<h3>${esc(c.name)}</h3>`}<div class="grid">${ls.map(l => { const [h, t] = href(l.url); return `<a class="card" href="${h}" ${t}><b>${esc(l.title)}</b><br><span class="muted small">${esc(l.description || (h === '#' ? 'Page moving to the new site' : ''))}</span></a>` }).join('')}</div>` }).join('') || empty('Nothing matches that search.')
-      document.getElementById('wn').textContent = q ? `${n} result${n === 1 ? '' : 's'}` : '' }
-    app.innerHTML = `<h1>${name ? esc(decodeURIComponent(name)) : 'Wall of Value'}</h1><div class="bar"><input id="q" type="search" placeholder="Search ${name ? 'this section' : 'every resource'}" autocomplete="off">${c0.isAdmin ? '<a class="btn ghost" href="#/admin/links">Edit this page</a>' : ''}</div><p class="muted small" id="wn"></p><div id="wl"></div>`
-    document.getElementById('q').oninput = draw; draw()
-  },
+  async wall(name) { return routes.help(name) },
 
 }
 
