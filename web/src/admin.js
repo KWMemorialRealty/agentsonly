@@ -5,6 +5,8 @@ const sel = new Set(); let agPage = 80
 export async function renderAdmin(ctx, tab = 'events') {
   let recId = null; if (tab.startsWith('agent/')) { recId = tab.slice(6); tab = 'agent' }
   const { sb, app, esc, me, fFull } = ctx
+  if (addObs) addObs.disconnect()
+  addObs = new MutationObserver(() => { addObs.disconnect(); if (!location.hash.startsWith('#/admin')) return; try { foldAdds(app) } finally { addObs.observe(app, { childList: true }) } }); addObs.observe(app, { childList: true })
   const [{ data: isAdm }, { data: isSuper }, { data: isFull }] = await Promise.all([sb.rpc('is_admin'), sb.rpc('is_super_user'), sb.rpc('is_full_admin')])
   if (!me || !isAdm) { app.innerHTML = '<h1>Admin</h1><div class="card">This area is for office admins.</div>'; return }
   // key, label, group, description (also used for search and the hover text)
@@ -630,6 +632,22 @@ export async function renderAdmin(ctx, tab = 'events') {
     document.querySelectorAll('[data-rev]').forEach(b => b.onclick = async () => { if (!confirm('Remove admin access for this person?')) return; const { error } = await sb.rpc('revoke_admin_role', { p_contact: b.dataset.rev }); error ? alert(error.message) : renderAdmin(ctx, 'roles') })
   }
 }
+
+// "Add" forms always sit at the top of an admin page, folded away so the current content shows first.
+const ADD_RE = /^(add|create|new event|post an|give someone|send a|book a room)/i
+function foldAdds(app) {
+  const forms = [...app.children].filter(c => c.matches?.('form.card, div.card') && ADD_RE.test(c.querySelector('h3')?.textContent.trim() || ''))
+  if (!forms.length) return
+  const bar = app.querySelector(':scope > .adm-bar') || app.querySelector('.adm-bar')
+  let anchor = bar && bar.parentNode === app ? bar : null
+  forms.forEach(f => {
+    const h = f.querySelector('h3'), d = document.createElement('details'); d.className = 'fold addfold'
+    const sm = document.createElement('summary'); h.style.margin = '0'; h.style.display = 'inline'; h.textContent = '＋ ' + h.textContent.trim(); sm.appendChild(h)
+    app.insertBefore(d, f); d.appendChild(sm); d.appendChild(f)
+    if (anchor) { anchor.after(d); anchor = d } else app.prepend(d)
+  })
+}
+let addObs = null
 
 // Collapsible cards: one open at a time; the open one is remembered across re-renders.
 const FOLD = {}
