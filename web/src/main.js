@@ -51,7 +51,7 @@ const ic = k => `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin
 const KWLOGOS = '#/documents'
 // One menu drives the desktop dropdowns, the phone drawer and the page links. [label, href, sub-label?]
 const MENU = [
-  ['Teams', null, [
+  ['Departments', null, [
     ['All departments and divisions', '#/dept', 'Who to ask and everything each offers'], ['Accounting', '#/dept/accounting'], ['Agent Success', '#/dept/agent-success'],
     ['Marketing, Events & Operations', '#/dept/marketing'], ['Risk & Compliance', '#/dept/compliance'], ['Technology', '#/dept/technology'], ['Luxury', '#/dept/luxury', 'Division'], ['Commercial', '#/dept/commercial', 'Division'], ['International', '#/dept/international', 'Division'], ['Preferred Partners', '#/partners', 'Lenders, title, inspectors and more']]],
   ['Calendar', null, [['Calendar', '#/calendar', 'List, month and print'], ['Events', '#/events', 'Register for classes and events']]],
