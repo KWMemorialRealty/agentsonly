@@ -53,32 +53,32 @@ const MENU = [
   ['Departments', null, [
     ['All departments and divisions', '#/dept', 'Who to ask, and everything each team offers'],
     ['Accounting', '#/dept/accounting', 'Commission, transaction and billing questions'],
-    ['Agent Success', '#/dept/agent-success', 'Onboarding, coaching and orientation'],
+    ['Agent Success', '#/dept/agent-success', 'Orientation, Meet & Greet, Road Map and courses'],
     ['Marketing, Events & Operations', '#/dept/marketing', 'Branding, events and office operations'],
     ['Risk & Compliance', '#/dept/compliance', 'Contracts, compliance and legal help'],
     ['Technology', '#/dept/technology', 'KW Command, tools and tech support'],
-    ['Luxury', '#/dept/luxury', 'Division · elevated marketing and events'],
-    ['Commercial', '#/dept/commercial', 'Division · commercial deals and resources'],
-    ['International', '#/dept/international', 'Division · global clients and referrals'],
-    ['Preferred Partners', '#/partners', 'Lenders, title, inspectors and more with agent offers']]],
+    ['Luxury', '#/dept/luxury', 'Division · high-end clients, photography and marketing'],
+    ['Commercial', '#/dept/commercial', 'Division · office, retail, industrial, land and investment'],
+    ['International', '#/dept/international', 'Division · relocation and agents who speak your language'],
+    ['Preferred Partners', '#/partners', 'Our vetted partners and any agent offers'],
+    ['Leadership', '#/page/leadership', 'Our leaders and support team, and who to call'],
+    ['Agent Leadership Council', '#/page/alc', 'Peer leaders, their committees and meetings']]],
   ['Calendar', null, [['Calendar', '#/calendar', 'What is happening now and next: list, month, print'], ['Events', '#/events', 'Register for classes and events']]],
   ['Reserve', '#/reserve', null],
   ['Documents', '#/documents', null],
   ['Directory', '#/agents', null],
   ['Office Information', null, [
-    ['Office Information', '#/page/office', 'Hours, address, and how the office works'],
-    ['Brokerage Information', '#/page/brokerage', 'Splits, caps, fees and policies'],
-    ['Leadership', '#/page/leadership', 'Our leaders and support team'],
-    ['Agent Leadership Council', '#/page/alc', 'Your peers who guide the office, and their committees'],
+    ['Office Information', '#/page/office', 'Address, hours, Wi-Fi and building access'],
+    ['Brokerage Information', '#/page/brokerage', 'License numbers, broker of record and boards'],
     ['Culture', '#/page/culture', 'What we stand for and how we show up'],
-    ['KW MAC', '#/page/kwmac', 'Market Center Advisory Council'],
-    ['MVVBP', '#/page/mvvbp', 'Mission, vision, values, beliefs, perspective'],
-    ['Road Map', '#/page/roadmap', 'The path from new agent to thriving business']]],
+    ['KW MAC', '#/page/kwmac', 'KW Memorial Assisting Communities: giving back'],
+    ['MVVBP', '#/page/mvvbp', 'Mission, vision, values, beliefs, perspective']]],
   ['Resources', null, [
     ['All resources', '#/help', 'Every link and form, by what you need to do'],
     ['Open House Exchange', '#/openhouses', 'Host or find open houses'],
     ['Showing Agents', '#/showing', 'Find, rate or become a showing agent'],
     ['Memorial Exclusives', '#/offmarket', 'Off-market listings, agents only'],
+    ['Road Map', '#/page/roadmap', 'New agent checklist, team and first 90 days'],
     ['Courses', '#/courses', 'Required and optional training'],
     ['Training Videos', '#/videos', 'Watch on your schedule'],
     ['KW Logos', '#/documents?f=cb802a5e-7214-4d5f-9081-236d8837769b', 'Logo files for every division'],
@@ -711,9 +711,9 @@ const routes = {
   async page(slug) {
     if (!need()) return
     if (slug === 'leadership') {
-      const [{ STAFF_GROUPS }, { data: st }] = await Promise.all([import('./crm.js'), sb.from('staff_roles').select('staff_group,staff_title,staff_blurb,staff_order,contacts!inner(first_name,last_name,photo_url,show_in_directory)').eq('contacts.show_in_directory', true).order('staff_order')])
-      const fig = (a, lead) => `<figure class="pfig">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="${esc(a.first_name + ' ' + a.last_name)}" loading="lazy">` : `<div class="ph">${esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>`}<figcaption><b>${esc(a.first_name)} ${esc(a.last_name)}</b><span>${esc(a.staff_title || '')}</span>${lead && a.staff_blurb ? `<i>${esc(a.staff_blurb)}</i>` : ''}</figcaption></figure>`
-      const grp = g => (st || []).filter(a => a.staff_group === g).map(a => ({ ...a.contacts, staff_title: a.staff_title, staff_blurb: a.staff_blurb }))
+      const [{ STAFF_GROUPS }, { data: st }] = await Promise.all([import('./crm.js'), sb.from('staff_roles').select('staff_group,staff_title,staff_blurb,supports,staff_order,contacts!inner(first_name,last_name,photo_url,show_in_directory)').eq('contacts.show_in_directory', true).order('staff_order')])
+      const fig = (a, lead) => `<figure class="pfig">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="${esc(a.first_name + ' ' + a.last_name)}" loading="lazy">` : `<div class="ph">${esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>`}<figcaption><b>${esc(a.first_name)} ${esc(a.last_name)}</b><span>${esc(a.staff_title || '')}</span>${a.supports ? `<span>Supports ${esc(a.supports)}</span>` : ''}${lead && a.staff_blurb ? `<i>${esc(a.staff_blurb)}</i>` : ''}</figcaption></figure>`
+      const grp = g => (st || []).filter(a => a.staff_group === g).map(a => ({ ...a.contacts, staff_title: a.staff_title, staff_blurb: a.staff_blurb, supports: a.supports }))
       const [lg, ...rest] = STAFF_GROUPS
       app.innerHTML = `<div class="ph"><div><h1>Leadership &amp; Support Team</h1></div></div><div class="prose"><h2>Our Leadership</h2><p>${esc(lg[1])}</p><div class="org"><div class="org-row solo"><div class="org-figs">${grp(lg[0]).map(a => fig(a, 1)).join('')}</div></div></div>
         <h2>Our Support Team</h2><p>Behind every successful agent is a team committed to making their business easier.</p><div class="org">${rest.filter(([g]) => grp(g).length).map(([g, d]) => `<div class="org-row"><div class="org-h"><b>${esc(g)}</b><p>${esc(d)}</p></div><div class="org-figs">${grp(g).map(a => fig(a)).join('')}</div></div>`).join('')}</div></div>`
@@ -867,10 +867,10 @@ const routes = {
     app.innerHTML = `<div class="ph"><div><h1>${esc(dp.name)}</h1>${dp.blurb ? `<p class="sub">${esc(dp.blurb)}</p>` : ''}</div></div>
       ${slug === 'accounting' && me && (await sb.rpc('can_view_cards')).data ? '<p><a class="btn" href="#/cards">Open the card forms inbox</a></p>' : ''}
       ${dp.body ? `<div class="prose ${dp.kind === 'division' || dp.slug === 'agent-success' ? 'dv' : ''}">${dp.kind === 'division' || dp.slug === 'agent-success' ? divBody(dp.body) : dp.body}</div>` : ''}
-      ${leads.length ? `<h2>Division leaders</h2><div class="dstaff">${dp.leads.map(l => { const a = leads.find(z => z.id === l.id); return a ? `<div class="dperson">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : `<div class="ph">${esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>`}<div><b>${esc(a.first_name)} ${esc(a.last_name || '')}</b><br><span class="muted small">${esc(l.role)}</span><p class="small" style="margin:4px 0 0">${a.phone ? `<a href="tel:${esc(a.phone)}"><u>${esc(a.phone)}</u></a>` : ''}${a.phone && a.email ? ' · ' : ''}${a.email ? `<a href="mailto:${esc(a.email)}"><u>${esc(a.email)}</u></a>` : ''}</p></div></div>` : '' }).join('')}</div>` : ''}
-      <h2>Who to contact</h2>${dp.email || dp.phone ? `<p>Department line: ${dp.email ? `<a href="mailto:${esc(dp.email)}"><u>${esc(dp.email)}</u></a>` : ''}${dp.email && dp.phone ? ' · ' : ''}${dp.phone ? `<a href="tel:${esc(dp.phone)}"><u>${esc(dp.phone)}</u></a>` : ''}</p>` : ''}
-      <div class="dstaff">${[...(staff || []).map(r => ({ ...r.contacts, staff_title: r.staff_title, staff_ask: r.staff_ask })), ...chairs.map(c => ({ ...c, staff_title: dp.name + ' Chair', staff_ask: '' }))].map(person).join('') || '<p class="muted">Contacts will be listed here soon.</p>'}</div>
-      ${dp.kind === 'division' ? `<details class="dvag"><summary><h2 style="display:inline">Agents in this division (${mem.length})</h2></summary><div class="dstaff">${mem.map(a => `<a class="dperson" href="#/agents?q=${encodeURIComponent(a.first_name + ' ' + a.last_name)}" style="color:inherit;text-decoration:none">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : `<div class="ph">${esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>`}<div><b>${esc(a.first_name)} ${esc(a.last_name)}</b><br><span class="muted small">${esc((a.languages || []).join(', '))}</span></div></a>`).join('') || '<p class="muted">No agents have been added to this division yet.</p>'}</div></details>` : ''}
+      ${leads.length ? `<h2>Who to contact</h2><div class="dstaff">${dp.leads.map(l => { const a = leads.find(z => z.id === l.id); return a ? `<div class="dperson">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : `<div class="ph">${esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>`}<div><b>${esc(a.first_name)} ${esc(a.last_name || '')}</b><br><span class="muted small">${esc(l.role)}</span><p class="small" style="margin:4px 0 0">${a.phone ? `<a href="tel:${esc(a.phone)}"><u>${esc(a.phone)}</u></a>` : ''}${a.phone && a.email ? ' · ' : ''}${a.email ? `<a href="mailto:${esc(a.email)}"><u>${esc(a.email)}</u></a>` : ''}</p></div></div>` : '' }).join('')}</div>` : ''}
+      ${leads.length ? '' : '<h2>Who to contact</h2>'}${dp.email || dp.phone ? `<p>Department line: ${dp.email ? `<a href="mailto:${esc(dp.email)}"><u>${esc(dp.email)}</u></a>` : ''}${dp.email && dp.phone ? ' · ' : ''}${dp.phone ? `<a href="tel:${esc(dp.phone)}"><u>${esc(dp.phone)}</u></a>` : ''}</p>` : ''}
+      ${leads.length && (staff || []).length + chairs.length ? '<h3>Also</h3>' : ''}<div class="dstaff">${[...(staff || []).map(r => ({ ...r.contacts, staff_title: r.staff_title, staff_ask: r.staff_ask })), ...chairs.map(c => ({ ...c, staff_title: dp.name + ' Chair', staff_ask: '' }))].map(person).join('') || leads.length ? '' : '<p class="muted">Contacts will be listed here soon.</p>'}</div>
+      ${dp.kind === 'division' ? `<div class="dvag"><h2>Agents in this division (${mem.length})</h2><div class="dstaff">${mem.map(a => `<a class="dperson" href="#/agents?q=${encodeURIComponent(a.first_name + ' ' + a.last_name)}" style="color:inherit;text-decoration:none">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : `<div class="ph">${esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>`}<div><b>${esc(a.first_name)} ${esc(a.last_name)}</b><br><span class="muted small">${esc((a.languages || []).join(', '))}</span></div></a>`).join('') || '<p class="muted">No agents have been added to this division yet.</p>'}</div></div>` : ''}
       ${(items || []).length ? `<h2>Quick links</h2><div class="grid">${items.map(card).join('')}</div>` : ''}
       ${devs.length ? `<h2>Upcoming events</h2>${devs.map((e, i) => `<button class="grow dev" data-dev="${i}" style="text-align:left;width:100%"><span class="gt">${esc(fDay(e.starts_at))}<small>${esc(fTime(e.starts_at))}</small></span><span class="gm"><b>${esc(e.title)}</b>${e.location ? `<small>${esc(e.location)}</small>` : ''}</span></button>`).join('')}<p><a href="#/calendar"><u>See the full calendar</u></a></p>` : ''}
       ${wallSecs.map(({ c, ls }) => `<h2>${esc(c.name)}</h2><div class="grid">${ls.map(card).join('')}</div>`).join('')}
