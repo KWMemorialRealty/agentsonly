@@ -51,18 +51,22 @@ const ic = k => `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin
 // One menu drives the desktop dropdowns, the phone drawer and the page links. [label, href, sub-label?]
 const MENU = [
   ['Departments', null, [
-    ['All departments and divisions', '#/dept', 'Who to ask, and everything each team offers'],
+    ['Divisions', null, 'Specialty areas with their own team and tools'],
+    ['Luxury', '#/dept/luxury', 'High-end clients, photography and marketing'],
+    ['Commercial', '#/dept/commercial', 'Office, retail, industrial, land and investment'],
+    ['International', '#/dept/international', 'Relocation and agents who speak your language'],
+    ['Departments', null, 'Who to ask, and what each team offers'],
     ['Accounting', '#/dept/accounting', 'Commission, transaction and billing questions'],
     ['Agent Success', '#/dept/agent-success', 'Orientation, Meet & Greet, Road Map and courses'],
     ['Marketing, Events & Operations', '#/dept/marketing', 'Branding, events and office operations'],
     ['Risk & Compliance', '#/dept/compliance', 'Contracts, compliance and legal help'],
     ['Technology', '#/dept/technology', 'KW Command, tools and tech support'],
-    ['Luxury', '#/dept/luxury', 'Division · high-end clients, photography and marketing'],
-    ['Commercial', '#/dept/commercial', 'Division · office, retail, industrial, land and investment'],
-    ['International', '#/dept/international', 'Division · relocation and agents who speak your language'],
-    ['Preferred Partners', '#/partners', 'Our vetted partners and any agent offers'],
-    ['Leadership', '#/page/leadership', 'Our leaders and support team, and who to call'],
-    ['Agent Leadership Council', '#/page/alc', 'Peer leaders, their committees and meetings']]],
+    ['Leadership', null, 'The people who guide the market center'],
+    ['Leadership Team', '#/page/leadership', 'Our leaders and support team, and who to call'],
+    ['Agent Leadership Council', '#/page/alc', 'Peer leaders, their committees and meetings'],
+    ['More', null, ''],
+    ['All departments and divisions', '#/dept', 'Everything in one place'],
+    ['Preferred Partners', '#/partners', 'Our vetted partners and any agent offers']]],
   ['Calendar', null, [['Calendar', '#/calendar', 'What is happening now and next: list, month, print'], ['Events', '#/events', 'Register for classes and events']]],
   ['Reserve', '#/reserve', null],
   ['Documents', '#/documents', null],
@@ -126,7 +130,7 @@ async function refresh() {
   }
   const open = me || PREVIEW
   document.getElementById('menu').innerHTML = open ? MENU.map(([t, h, kids]) => kids
-    ? `<div class="mi"><button type="button" aria-haspopup="true">${t}</button><div class="dd">${kids.map(([a, b, c]) => lk(a, b, c)).join('')}</div></div>`
+    ? `<div class="mi"><button type="button" aria-haspopup="true">${t}</button><div class="dd">${kids.map(([a, b, c]) => b ? lk(a, b, c) : `<div class="ddh">${a}</div>`).join('')}</div></div>`
     : `<div class="mi">${lk(t, h)}</div>`).join('') : `<div class="mi"><a href="#/calendar">Calendar</a></div><div class="mi"><a href="#/events">Events</a></div>`
   const init = me ? ((me.first_name || '?')[0] + (me.last_name || '')[0]).toUpperCase() : ''
   document.getElementById('tools').innerHTML = `<button class="ibtn" id="sbtn" aria-label="Search">${ic('search')}<span class="sl">Search everything…</span><kbd class="sk">/</kbd></button><div class="trt">` + (me ? `<div class="helpwrap"><button class="ibtn" id="hlp" aria-label="Need help?" aria-haspopup="true">${ic('help')}<span class="hl">Help</span></button><div class="helpdd" id="hlpd" hidden><b>How can we help?</b><input id="hq" type="search" placeholder="Search everything: logos, forms, people, classes…" autocomplete="off" aria-label="Search help"><div id="hr" class="hres"></div><div id="hmain"><div class="hh">Common tasks</div><div class="htasks">${HELP_TASKS.slice(0, 8).map(([l, h]) => `<a href="${h}">${l}</a>`).join('')}</div><div class="hh">Talk to a person</div><a href="tel:+12814080214">Contract hotline<small>Call 281-408-0214 for contract questions</small></a><a href="tel:+17134619393">Front desk<small>713-461-9393 · Mon to Fri, 8:30 am to 5:30 pm</small></a><a href="mailto:it-admin@kwmemorial.com?subject=KW%20Memorial%20Support%20Request">Tech support<small>Computer, printer, logins · it-admin@kwmemorial.com</small></a><a href="mailto:compliance@kwmemorial.com">Compliance<small>Contracts and risk · compliance@kwmemorial.com</small></a><a href="mailto:legal@kwmemorial.com">Legal<small>legal@kwmemorial.com</small></a><a href="mailto:agentservices@kwmemorial.com">Agent services<small>agentservices@kwmemorial.com</small></a><a href="https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ2zzVYmXf2nTgqdRmQYOIgjWyE8TE8E6gXoPZk-Ebpj3j3A1wYb-8BXYpPZR4x_8uSxQS91FXtW" target="_blank" rel="noopener">Marketing help with Vanessa<small>Schedule a call with our Virtual Marketing Assistant</small></a><div class="hh">Something not working on this site?</div><a href="#" id="hrep">Report a problem<small>Opens an email to tech support with this page filled in</small></a><a href="#/help" class="all">All resources</a></div></div></div>` : '') + (me
@@ -140,7 +144,7 @@ async function refresh() {
       let ht; q.oninput = () => { clearTimeout(ht); const s = q.value.trim(); if (!s) { r.innerHTML = ''; mn.hidden = false; return } mn.hidden = true; ht = setTimeout(async () => { const html = await runSearch(s); if (q.value.trim() === s) r.innerHTML = html }, 200) }
       document.getElementById('hrep').onclick = e => { e.preventDefault(); location.href = 'mailto:it-admin@kwmemorial.com?subject=' + encodeURIComponent('Agents Only problem') + '&body=' + encodeURIComponent('What were you trying to do?\n\n\nWhat happened?\n\n\nPage: ' + location.href + '\nDevice: ' + navigator.userAgent) }
     } }
-  document.getElementById('drawerpn').innerHTML = `<p><a href="#/"><img src="/logo.png" alt="" style="height:44px"></a></p>` + (open ? MENU.map(([t, h, kids]) => kids ? `<details><summary>${t}</summary>${kids.map(([a, b]) => lk(a, b)).join('')}</details>` : `<details open><summary style="list-style:none">${lk(t, h)}</summary></details>`).join('') : '') + (me ? '<details open><summary style="list-style:none"><a href="#/me">My Profile</a></summary></details>' : '<p><a class="btn" href="#/login">Sign in</a></p>')
+  document.getElementById('drawerpn').innerHTML = `<p><a href="#/"><img src="/logo.png" alt="" style="height:44px"></a></p>` + (open ? MENU.map(([t, h, kids]) => kids ? `<details><summary>${t}</summary>${kids.map(([a, b]) => b ? lk(a, b) : `<div class="ddh">${a}</div>`).join('')}</details>` : `<details open><summary style="list-style:none">${lk(t, h)}</summary></details>`).join('') : '') + (me ? '<details open><summary style="list-style:none"><a href="#/me">My Profile</a></summary></details>' : '<p><a class="btn" href="#/login">Sign in</a></p>')
   const tab = (h, l, i) => `<a href="${h}">${ic(i)}${l}</a>`
   document.getElementById('tabbar').innerHTML = tab('#/', 'Home', 'home') + tab('#/calendar', 'Calendar', 'calendar') + tab('#/agents', 'Directory', 'agents') + tab('#/reserve', 'Reserve', 'reserve') + (open ? '<a href="#/more" id="moretab">' + ic('more') + 'More</a>' : tab('#/login', 'Sign in', 'user'))
   document.getElementById('moretab')?.addEventListener('click', e => { e.preventDefault(); drawer.classList.add('open') })
@@ -839,7 +843,7 @@ const routes = {
       const { data: all } = await sb.from('departments').select('slug,name,blurb,kind').eq('active', true).order('sort_order')
       const data = (all || []).filter(x => x.kind !== 'division'), divs = (all || []).filter(x => x.kind === 'division')
       const dc = x => `<a class="card" href="#/dept/${esc(x.slug)}"><b>${esc(x.name)}</b><br><span class="muted small">${esc(x.blurb || '')}</span></a>`
-      app.innerHTML = `<div class="ph"><div><h1>Departments and Divisions</h1><p class="sub">Departments are who to ask and everything they offer. Divisions are specialty areas with their own team, tools and logos.</p></div></div><h2 style="font-size:18px;margin:14px 0 8px">Divisions</h2><div class="grid">${divs.map(dc).join('')}</div><h2 style="font-size:18px;margin:18px 0 8px">Departments</h2><div class="grid">${data.map(dc).join('')}<a class="card" href="#/page/leadership"><b>Leadership</b><br><span class="muted small">The leadership and support team</span></a><a class="card" href="#/partners"><b>Preferred Partners</b><br><span class="muted small">Lenders, title, inspectors and more</span></a></div>`
+      app.innerHTML = `<div class="ph"><div><h1>Departments and Divisions</h1><p class="sub">Departments are who to ask and everything they offer. Divisions are specialty areas with their own team, tools and logos.</p></div></div><h2 style="font-size:18px;margin:14px 0 8px">Divisions</h2><div class="grid">${divs.map(dc).join('')}</div><h2 style="font-size:18px;margin:18px 0 8px">Departments</h2><div class="grid">${data.map(dc).join('')}<a class="card" href="#/partners"><b>Preferred Partners</b><br><span class="muted small">Lenders, title, inspectors and more</span></a></div><h2 style="font-size:18px;margin:18px 0 8px">Leadership</h2><div class="grid"><a class="card" href="#/page/leadership"><b>Leadership Team</b><br><span class="muted small">Our leaders and support team, and who to call</span></a><a class="card" href="#/page/alc"><b>Agent Leadership Council</b><br><span class="muted small">Peer leaders, their committees and meetings</span></a></div>`
       return
     }
     const { data: dp } = await sb.from('departments').select('*').eq('slug', slug).maybeSingle()
@@ -870,6 +874,7 @@ const routes = {
       ${leads.length ? `<h2>Who to contact</h2><div class="dstaff">${dp.leads.map(l => { const a = leads.find(z => z.id === l.id); return a ? `<div class="dperson">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : `<div class="ph">${esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>`}<div><b>${esc(a.first_name)} ${esc(a.last_name || '')}</b><br><span class="muted small">${esc(l.role)}</span><p class="small" style="margin:4px 0 0">${a.phone ? `<a href="tel:${esc(a.phone)}"><u>${esc(a.phone)}</u></a>` : ''}${a.phone && a.email ? ' · ' : ''}${a.email ? `<a href="mailto:${esc(a.email)}"><u>${esc(a.email)}</u></a>` : ''}</p></div></div>` : '' }).join('')}</div>` : ''}
       ${leads.length ? '' : '<h2>Who to contact</h2>'}${dp.email || dp.phone ? `<p>Department line: ${dp.email ? `<a href="mailto:${esc(dp.email)}"><u>${esc(dp.email)}</u></a>` : ''}${dp.email && dp.phone ? ' · ' : ''}${dp.phone ? `<a href="tel:${esc(dp.phone)}"><u>${esc(dp.phone)}</u></a>` : ''}</p>` : ''}
       ${leads.length && (staff || []).length + chairs.length ? '<h3>Also</h3>' : ''}<div class="dstaff">${[...(staff || []).map(r => ({ ...r.contacts, staff_title: r.staff_title, staff_ask: r.staff_ask })), ...chairs.map(c => ({ ...c, staff_title: dp.name + ' Chair', staff_ask: '' }))].map(person).join('') || leads.length ? '' : '<p class="muted">Contacts will be listed here soon.</p>'}</div>
+      <h2>Leadership</h2><div class="grid"><a class="card" href="#/page/leadership"><b>Leadership Team</b><br><span class="muted small">All leaders and the support team</span></a><a class="card" href="#/page/alc"><b>Agent Leadership Council</b><br><span class="muted small">Peer leaders and their committees${dp.kind === 'division' || dp.slug ? '' : ''}</span></a></div>
       ${dp.kind === 'division' ? `<div class="dvag"><h2>Agents in this division (${mem.length})</h2><div class="dstaff">${mem.map(a => `<a class="dperson" href="#/agents?q=${encodeURIComponent(a.first_name + ' ' + a.last_name)}" style="color:inherit;text-decoration:none">${a.photo_url ? `<img src="${esc(a.photo_url)}" alt="" loading="lazy">` : `<div class="ph">${esc((a.first_name || '?')[0] + (a.last_name || '')[0])}</div>`}<div><b>${esc(a.first_name)} ${esc(a.last_name)}</b><br><span class="muted small">${esc((a.languages || []).join(', '))}</span></div></a>`).join('') || '<p class="muted">No agents have been added to this division yet.</p>'}</div></div>` : ''}
       ${(items || []).length ? `<h2>Quick links</h2><div class="grid">${items.map(card).join('')}</div>` : ''}
       ${devs.length ? `<h2>Upcoming events</h2>${devs.map((e, i) => `<button class="grow dev" data-dev="${i}" style="text-align:left;width:100%"><span class="gt">${esc(fDay(e.starts_at))}<small>${esc(fTime(e.starts_at))}</small></span><span class="gm"><b>${esc(e.title)}</b>${e.location ? `<small>${esc(e.location)}</small>` : ''}</span></button>`).join('')}<p><a href="#/calendar"><u>See the full calendar</u></a></p>` : ''}
