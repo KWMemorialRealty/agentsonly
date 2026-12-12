@@ -34,6 +34,23 @@ export async function renderDocuments(c, head = '') {
       <p style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:12px 0 0"><label class="btn ghost" style="margin:0;cursor:pointer">Choose files<input id="pf" type="file" multiple hidden></label><label class="btn ghost" style="margin:0;cursor:pointer">Upload a folder<input id="pd" type="file" webkitdirectory multiple hidden></label><span class="muted small">Put new files in:</span><select id="tf" style="width:auto">${opts('')}</select><button class="ghost" id="nf">New folder</button><button class="ghost" id="nl">Add a link</button></p><p id="dmsg" class="small"></p></div>` : ''}
     <div id="dl"></div><dialog id="dd"><form class="pm" id="df" style="text-align:left"><h2 style="display:block;margin:0 0 8px">Edit document</h2><input type="hidden" name="id"><label>Title</label><input name="title" required><label>Description</label><input name="description"><label>Folder</label><select name="folder_id"></select><p style="display:flex;gap:10px"><button>Save</button><button type="button" class="ghost" id="dc">Cancel</button></p></form></dialog>`
   draw()
+  const driveLeft = () => docs.filter(x => x.external_url && !x.storage_path && /drive\.google\.com\/file\/d\/|docs\.google\.com\/document\/d\//.test(x.external_url))
+  if (isAdm && driveLeft().length) {
+    const box = document.createElement('div'); box.className = 'card noprint'; box.style.margin = '12px 0'
+    box.innerHTML = `<b>${driveLeft().length} file${driveLeft().length === 1 ? '' : 's'} still open from Google Drive.</b><p class="muted small" style="margin:4px 0 10px">Copy them onto the site so they live here and keep working if the Drive link ever changes. Each file must be shared in Drive as "Anyone with the link".</p><button id="d2s">Copy Drive files onto the site</button> <span class="muted small" id="d2m"></span>`
+    document.getElementById('dl').before(box)
+    document.getElementById('d2s').onclick = async e => {
+      e.target.disabled = true; let ok = 0; const bad = []
+      for (const x of driveLeft()) {
+        document.getElementById('d2m').textContent = `Copying ${ok + bad.length + 1} of ${ok + bad.length + driveLeft().length - bad.length}… ${x.title}`
+        const { data: r, error } = await sb.functions.invoke('docs-import', { body: { id: x.id } })
+        let err = r?.error; if (!err && error) { try { err = (await error.context.json()).error } catch { err = error.message } }
+        if (err) bad.push(x.title + ': ' + err); else { ok++; x.storage_path = r.path; x.external_url = null }
+      }
+      document.getElementById('d2m').innerHTML = `${ok} copied.${bad.length ? ' ' + bad.length + ' could not be copied:<br>' + bad.map(esc).join('<br>') : ''}`
+      e.target.disabled = false; draw()
+    }
+  }
   document.getElementById('dq').oninput = e => { st.q = e.target.value; draw() }
   document.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => { st.f = b.dataset.fc; draw() })
   app.onclick = async e => {
