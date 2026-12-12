@@ -167,11 +167,26 @@ export async function renderAdmin(ctx, tab = 'events') {
   }
 
   if (tab === 'partners') {
-    const { data } = await sb.from('partners').select('id,name,category,active').order('name')
+    const { data } = await sb.from('partners').select('id,name,category,active,logo_url').order('name')
+    const upLogo = async file => {
+      if (!/^image\/(jpeg|png|webp|gif|svg\+xml)$/.test(file.type)) throw new Error('Use a JPEG, PNG, WebP, GIF or SVG image.')
+      if (file.size > 5 * 1024 * 1024) throw new Error('That image is over 5 MB. Please use a smaller one.')
+      const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
+      const path = `partners/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`
+      const { error } = await sb.storage.from('site-images').upload(path, file, { contentType: file.type }); if (error) throw error
+      return sb.storage.from('site-images').getPublicUrl(path).data.publicUrl
+    }
     app.innerHTML = head + `<form class="card" id="f"><h3 style="margin-top:0">Add a preferred partner</h3><label>Business name</label><input name="name" required><label>Category</label><input name="category" placeholder="Lender, Title, Inspector…">
-      <label>Contact name</label><input name="contact_name"><label>Email</label><input name="email" type="email"><label>Phone</label><input name="phone"><label>Website</label><input name="website" placeholder="https://…"><label>Agent offer</label><textarea name="offer" rows="3"></textarea><label>Logo link (optional)</label><input name="logo_url"><p><button>Add partner</button></p><p id="msg"></p></form>
-      <h2>Partners</h2>${(data || []).map(p => `<div class="tl"><time>${esc(p.category || '')}</time><div><b>${esc(p.name)}</b> ${p.active ? '' : '<span class="tag">hidden</span>'}<br><button class="ghost" data-tog="${p.id}" data-on="${p.active}">${p.active ? 'Hide' : 'Show'}</button> <button class="ghost" data-del="${p.id}">Delete</button></div></div>`).join('')}`
-    document.getElementById('f').onsubmit = async ev => { ev.preventDefault(); const f = fv(ev.target); Object.keys(f).forEach(k => { if (f[k] === '') f[k] = null }); const { error } = await sb.from('partners').insert({ ...f, active: true }); error ? msg(error.message, 1) : renderAdmin(ctx, 'partners') }
+      <label>Contact name</label><input name="contact_name"><label>Email</label><input name="email" type="email"><label>Phone</label><input name="phone"><label>Website</label><input name="website" placeholder="https://…"><label>Agent offer</label><textarea name="offer" rows="3"></textarea><label>Logo</label><input type="file" id="plogo" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml"><p class="muted small">Upload the logo here. It is stored on this site (JPEG, PNG, WebP, GIF or SVG, up to 5 MB).</p><p><button>Add partner</button></p><p id="msg"></p></form>
+      <h2>Partners</h2>${(data || []).map(p => `<div class="tl"><time>${esc(p.category || '')}</time><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${p.logo_url ? `<img src="${esc(p.logo_url)}" alt="" style="width:64px;height:40px;object-fit:contain;background:#fff;border:1px solid #e3dfd6;border-radius:6px">` : '<span class="tag need">No logo</span>'}<span><b>${esc(p.name)}</b> ${p.active ? '' : '<span class="tag">hidden</span>'}<br><button class="ghost" data-tog="${p.id}" data-on="${p.active}">${p.active ? 'Hide' : 'Show'}</button> <button class="ghost" data-logo="${p.id}">${p.logo_url ? 'Change logo' : 'Upload logo'}</button> <button class="ghost" data-del="${p.id}">Delete</button></span></div></div>`).join('')}<input type="file" id="plogo2" accept="image/jpeg,image/png,image/webp,image/gif,image/svg+xml" hidden>`
+    document.getElementById('f').onsubmit = async ev => {
+      ev.preventDefault(); const f = fv(ev.target); Object.keys(f).forEach(k => { if (f[k] === '' || f[k] instanceof File) f[k] = null }); delete f.undefined
+      try { const file = document.getElementById('plogo').files[0]; if (file) { msg('Uploading logo…'); f.logo_url = await upLogo(file) } } catch (e) { return msg(e.message, 1) }
+      const { error } = await sb.from('partners').insert({ ...f, active: true }); error ? msg(error.message, 1) : renderAdmin(ctx, 'partners')
+    }
+    let target = null; const pick = document.getElementById('plogo2')
+    document.querySelectorAll('[data-logo]').forEach(b => b.onclick = () => { target = b.dataset.logo; pick.value = ''; pick.click() })
+    pick.onchange = async () => { const file = pick.files[0]; if (!file || !target) return; try { const url = await upLogo(file); const { error } = await sb.from('partners').update({ logo_url: url }).eq('id', target); if (error) throw error; renderAdmin(ctx, 'partners') } catch (e) { alert(e.message) } }
     document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (!confirm('Delete this partner permanently?')) return; const { error } = await sb.from('partners').delete().eq('id', b.dataset.del); error ? alert(error.message) : renderAdmin(ctx, 'partners') })
     document.querySelectorAll('[data-tog]').forEach(b => b.onclick = async () => { await sb.from('partners').update({ active: b.dataset.on !== 'true' }).eq('id', b.dataset.tog); renderAdmin(ctx, 'partners') })
   }
