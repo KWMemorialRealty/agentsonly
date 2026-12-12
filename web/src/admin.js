@@ -7,8 +7,51 @@ export async function renderAdmin(ctx, tab = 'events') {
   const { sb, app, esc, me, fFull } = ctx
   const [{ data: isAdm }, { data: isSuper }, { data: isFull }] = await Promise.all([sb.rpc('is_admin'), sb.rpc('is_super_user'), sb.rpc('is_full_admin')])
   if (!me || !isAdm) { app.innerHTML = '<h1>Admin</h1><div class="card">This area is for office admins.</div>'; return }
-  const tabs = [['announcements', 'Announcements'], ['push', 'Notifications'], ['attendance', 'Attendance'], ['events', 'Events'], ['videos', 'Videos'], ['partners', 'Partners'], ['links', 'Links'], ['bookings', 'Bookings'], ['rooms', 'Rooms'], ['agents', 'Directory'], ['showing', 'Showing'], ...((isSuper || isFull) ? [['dupes', 'Duplicates']] : []), ['creds', 'Credentials'], ['courses', 'Courses'], ['depts', 'Departments'], ['pages', 'Pages'], ['documents', 'Documents'], ...(isSuper ? [['roles', 'Admins']] : [])]
-  const head = `<h1>Admin</h1><div class="chips">${tabs.map(([k, l]) => `<a class="chip ${k === tab ? 'on' : ''}" href="#/admin/${k}">${l}</a>`).join('')}</div>`
+  // key, label, group, description (also used for search and the hover text)
+  const META = [
+    ['agents', 'Directory', 'People', 'Every agent and staff profile. Open one to see the private office record, attendance, notes and history.'],
+    ['showing', 'Showing', 'People', 'Showing Agent program: approve applications and add or remove showing agents.'],
+    ...((isSuper || isFull) ? [['dupes', 'Duplicates', 'People', 'Find people who appear twice and merge them into one profile.']] : []),
+    ['creds', 'Credentials', 'People', 'Licenses, certifications and designations you track for agents.'],
+    ...(isSuper ? [['roles', 'Admins', 'People', 'Choose who is a super user, full admin or content admin.']] : []),
+    ['events', 'Events', 'Events and rooms', 'Create events with RSVPs, capacity and price. Check people in on the day.'],
+    ['attendance', 'Attendance', 'Events and rooms', 'Confirm who really attended Google Calendar sessions. Saved on each private agent record.'],
+    ['bookings', 'Bookings', 'Events and rooms', 'Conference room bookings: see, move or cancel any booking.'],
+    ['rooms', 'Rooms', 'Events and rooms', 'Rooms agents can book: names, photos, booking length and hours.'],
+    ['announcements', 'Announcements', 'Communicate', 'Banner announcements and messages that show on the home page and in email.'],
+    ['push', 'Notifications', 'Communicate', 'Send a push notification to agents who turned them on.'],
+    ['pages', 'Pages', 'Site content', 'Edit text pages such as Leadership, Safety, Road Map and the Showing Agent rules.'],
+    ['documents', 'Documents', 'Site content', 'Upload files and folders. Choose who sees each file and whether it can be downloaded.'],
+    ['depts', 'Departments', 'Site content', 'Each department page: team, quick links, videos, wall links and events shown.'],
+    ['courses', 'Courses', 'Site content', 'Build courses with sections and steps. Mark one required.'],
+    ['videos', 'Videos', 'Site content', 'Training videos: add from YouTube, set category and publish.'],
+    ['links', 'Links', 'Site content', 'Wall of Value links and categories (the Resource Page).'],
+    ['partners', 'Partners', 'Site content', 'Preferred partners: logos, contacts and websites.']]
+  const tabs = META.map(([k, l]) => [k, l])
+  const GROUPS = [...new Set(META.map(m => m[2]))]
+  const cur = META.find(m => m[0] === tab)
+  const head = `<h1>Admin</h1><div class="adm-bar noprint"><a class="chip ${tab === 'home' ? 'on' : ''}" href="#/admin/home">All sections</a>${cur ? `<span class="muted small adm-cur"><b>${cur[1]}</b> · ${cur[3]}</span>` : ''}<span class="adm-find"><input id="admq" type="search" placeholder="Search admin: events, attendance, documents…" autocomplete="off" aria-label="Search admin sections"><div id="admr" class="adm-res" hidden></div></span></div>${cur ? `<div class="chips adm-sib noprint">${META.filter(m => m[2] === cur[2]).map(m => `<a class="chip ${m[0] === tab ? 'on' : ''}" href="#/admin/${m[0]}" title="${m[3]}">${m[1]}</a>`).join('')}</div>` : ''}`
+  const wireSearch = () => {
+    if (app.__admq) return; app.__admq = true
+    const res = () => document.getElementById('admr'), inp = () => document.getElementById('admq')
+    app.addEventListener('input', e => {
+      if (e.target.id !== 'admq') return
+      const s = e.target.value.trim().toLowerCase(), r = res(); if (!s) { r.hidden = true; return }
+      const hit = META.filter(m => `${m[1]} ${m[2]} ${m[3]}`.toLowerCase().split(/\W+/).some(w => w.startsWith(s)) || `${m[1]} ${m[3]}`.toLowerCase().includes(s))
+      r.hidden = false; r.innerHTML = hit.map(m => `<a href="#/admin/${m[0]}"><b>${m[1]}</b> <span class="muted small">${m[2]}</span><br><span class="small">${m[3]}</span></a>`).join('') || '<span class="muted small" style="padding:10px;display:block">No admin section matches.</span>'
+    })
+    app.addEventListener('keydown', e => {
+      if (e.target.id !== 'admq') return
+      if (e.key === 'Enter') { const a2 = res().querySelector('a'); if (a2) location.hash = a2.getAttribute('href') }
+      if (e.key === 'Escape') { e.target.value = ''; res().hidden = true }
+    })
+    document.addEventListener('click', e => { const r = res(); if (r && !e.target.closest('.adm-find')) r.hidden = true })
+  }
+  if (tab === 'home') {
+    app.innerHTML = head + `<p class="muted">Pick a section, or search above.</p>` + GROUPS.map(g => `<h2 class="sh" style="margin-top:22px">${g}</h2><div class="grid">${META.filter(m => m[2] === g).map(m => `<a class="card" href="#/admin/${m[0]}" title="${m[3]}"><b>${m[1]}</b><br><span class="muted small">${m[3]}</span></a>`).join('')}</div>`).join('')
+    wireSearch(); return
+  }
+  wireSearch()
   if (tab === 'documents') { const m = await import('./documents.js'); return m.renderDocuments({ ...ctx, need: ctx.need || (() => true) }, head + '<p class="muted">Upload, edit and remove the files agents see under Office, Documents. <a href="#/documents"><u>View as agents see it</u></a></p>') }
   if (tab === 'agent') { const m = await import('./crm.js'); return m.renderAgentRecord(ctx, recId, `<p><a href="#/admin/agents">← All agents</a></p>`) }
   const msg = (t, bad) => { const m = document.getElementById('msg'); if (m) { m.textContent = t; m.className = bad ? 'err' : 'ok' } }

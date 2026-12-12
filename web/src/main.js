@@ -645,7 +645,7 @@ const routes = {
     }
   },
 
-  async admin(tab) { const { renderAdmin } = await import('./admin.js'); return renderAdmin({ sb, app, esc, me, fFull }, tab || 'events') },
+  async admin(tab) { const { renderAdmin } = await import('./admin.js'); return renderAdmin({ sb, app, esc, me, fFull }, tab || 'home') },
 
   async openhouses(tab) { if (me) c0.isAdmin = (await sb.rpc('is_admin')).data; const m = await import('./exchange.js'); return m.renderExchange(ctx(), tab === 'people' ? 'people' : 'board') },
   async showing(tab) { const m = await import('./showing.js'); return m.renderShowing(ctx(), tab) },

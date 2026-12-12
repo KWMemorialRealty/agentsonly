@@ -307,3 +307,6 @@ button.ghost.small,button.small{min-height:38px;padding:8px 14px}
 .linkbtn{min-height:40px;padding:8px 6px}
 main input,main select,main textarea{font-size:16px}
 }
+
+.adm-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 10px}.adm-cur{flex:1 1 240px;min-width:0}.adm-find{position:relative;flex:1 1 260px;max-width:420px}.adm-find input{width:100%}.adm-res{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);max-height:60vh;overflow:auto}.adm-res a{display:block;padding:10px 14px;text-decoration:none;border-top:1px solid var(--line)}.adm-res a:first-child{border-top:0}.adm-res a:hover{background:var(--hl)}.adm-sib{margin:0 0 14px}
+@media(max-width:700px){.adm-find{max-width:none;flex-basis:100%}}
