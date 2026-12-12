@@ -51,9 +51,9 @@ const ic = k => `<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin
 const KWLOGOS = '#/documents'
 // One menu drives the desktop dropdowns, the phone drawer and the page links. [label, href, sub-label?]
 const MENU = [
-  ['Departments', null, [
-    ['All departments', '#/dept', 'Who to ask and everything each offers'], ['Accounting', '#/dept/accounting'], ['Agent Success', '#/dept/agent-success'],
-    ['Marketing, Events & Operations', '#/dept/marketing'], ['Risk & Compliance', '#/dept/compliance'], ['Technology', '#/dept/technology'], ['Preferred Partners', '#/partners', 'Lenders, title, inspectors and more']]],
+  ['Teams', null, [
+    ['All departments and divisions', '#/dept', 'Who to ask and everything each offers'], ['Accounting', '#/dept/accounting'], ['Agent Success', '#/dept/agent-success'],
+    ['Marketing, Events & Operations', '#/dept/marketing'], ['Risk & Compliance', '#/dept/compliance'], ['Technology', '#/dept/technology'], ['Luxury', '#/dept/luxury', 'Division'], ['Commercial', '#/dept/commercial', 'Division'], ['International', '#/dept/international', 'Division'], ['Preferred Partners', '#/partners', 'Lenders, title, inspectors and more']]],
   ['Calendar', null, [['Calendar', '#/calendar', 'List, month and print'], ['Events', '#/events', 'Register for classes and events']]],
   ['Reserve', '#/reserve', null],
   ['Documents', '#/documents', null],
@@ -741,8 +741,10 @@ const routes = {
     const href = u => /^https?:|^tel:|^mailto:/i.test(u || '') ? [esc(u), 'target="_blank" rel="noopener"'] : /^#\//.test(u || '') ? [esc(u), ''] : ['#', '']
     const card = l => { const [h, t] = href(l.url); return `<a class="card" href="${h}" ${t}><b>${esc(l.title)}</b><br><span class="muted small">${esc(l.description || '')}</span></a>` }
     if (!slug) {
-      const { data } = await sb.from('departments').select('slug,name,blurb').eq('active', true).eq('kind', 'department').order('sort_order')
-      app.innerHTML = `<div class="ph"><div><h1>Departments</h1><p class="sub">Each department is the one place for who to ask and everything it offers.</p></div></div><div class="grid">${(data || []).map(x => `<a class="card" href="#/dept/${esc(x.slug)}"><b>${esc(x.name)}</b><br><span class="muted small">${esc(x.blurb || '')}</span></a>`).join('')}<a class="card" href="#/page/leadership"><b>Leadership</b><br><span class="muted small">The leadership and support team</span></a><a class="card" href="#/partners"><b>Preferred Partners</b><br><span class="muted small">Lenders, title, inspectors and more</span></a></div>`
+      const { data: all } = await sb.from('departments').select('slug,name,blurb,kind').eq('active', true).order('sort_order')
+      const data = (all || []).filter(x => x.kind !== 'division'), divs = (all || []).filter(x => x.kind === 'division')
+      const dc = x => `<a class="card" href="#/dept/${esc(x.slug)}"><b>${esc(x.name)}</b><br><span class="muted small">${esc(x.blurb || '')}</span></a>`
+      app.innerHTML = `<div class="ph"><div><h1>Departments and Divisions</h1><p class="sub">Departments are who to ask and everything they offer. Divisions are specialty areas with their own team, tools and logos.</p></div></div><h2 style="font-size:18px;margin:14px 0 8px">Divisions</h2><div class="grid">${divs.map(dc).join('')}</div><h2 style="font-size:18px;margin:18px 0 8px">Departments</h2><div class="grid">${data.map(dc).join('')}<a class="card" href="#/page/leadership"><b>Leadership</b><br><span class="muted small">The leadership and support team</span></a><a class="card" href="#/partners"><b>Preferred Partners</b><br><span class="muted small">Lenders, title, inspectors and more</span></a></div>`
       return
     }
     const { data: dp } = await sb.from('departments').select('*').eq('slug', slug).maybeSingle()
