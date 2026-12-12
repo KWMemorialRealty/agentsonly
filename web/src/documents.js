@@ -63,7 +63,7 @@ async function fillThumb(sb, el, x) {
 }
 
 export async function renderDocuments(c, head = '') {
-  { const pq = new URLSearchParams((location.hash.split('?')[1] || '')).get('q'); st.q = pq || '' }
+  { const pp = new URLSearchParams((location.hash.split('?')[1] || '')); st.q = pp.get('q') || ''; if (pp.get('f')) st.f = pp.get('f') }
   const { sb, app, esc, me, need } = c
   if (!need()) return
   const isAdm = me ? (await sb.rpc('is_admin')).data : false
