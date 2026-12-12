@@ -11,7 +11,6 @@ export async function renderAdmin(ctx, tab = 'events') {
   const META = [
     ['agents', 'Directory', 'People', 'Every agent and staff profile. Open one to see the private office record, attendance, notes and history.'],
     ['showing', 'Showing', 'People', 'Showing Agent program: approve applications and add or remove showing agents.'],
-    ['divisions', 'Divisions', 'People', 'Luxury, Commercial, International and other divisions: add one, rename it, or hide it.'],
     ['leadership', 'Leadership', 'People', 'Who appears on the Leadership and Support Team page: team, title, one-line description and order.'],
     ...((isSuper || isFull) ? [['dupes', 'Duplicates', 'People', 'Find people who appear twice and merge them into one profile.']] : []),
     ['creds', 'Credentials', 'People', 'Licenses, certifications and designations you track for agents.'],
@@ -268,38 +267,6 @@ export async function renderAdmin(ctx, tab = 'events') {
     document.querySelectorAll('[data-pe]').forEach(b => b.onclick = () => { cur = data.find(x => x.slug === b.dataset.pe); document.getElementById('pht').textContent = 'Edit ' + cur.title; f.title.value = cur.title; f.body.value = cur.body; document.getElementById('msg').textContent = ''; dlg.showModal() })
     f.onsubmit = async ev => { ev.preventDefault(); const { error } = await sb.from('site_pages').update({ title: f.title.value, body: f.body.value, updated_at: new Date().toISOString() }).eq('slug', cur.slug); error ? msg(error.message, 1) : (dlg.close(), renderAdmin(ctx, 'pages')) }
     return
-  }
-
-  if (tab === 'divisions') {
-    const draw = async () => {
-      const rows = (await sb.from('departments').select('slug,name,blurb,body,email,phone,active,sort_order').eq('kind', 'division').order('sort_order')).data || []
-      const mem = (await sb.from('contacts').select('id,first_name,last_name,divisions').neq('divisions', '{}')).data || []
-      const all = (await sb.from('contacts').select('id,first_name,last_name,divisions').eq('label', 'active_agent').order('last_name').limit(1500)).data || []
-      app.innerHTML = `${head}<p class="muted">Divisions show on the <a href="#/divisions"><u>Divisions page</u></a>. To edit a division's team, links, videos and events, open it under <a href="#/admin/depts"><u>Departments</u></a>.</p>
-        <div class="card" style="margin-bottom:12px"><b>Add a division</b><div class="bar" style="margin-top:8px"><input id="dn" placeholder="Name, e.g. Land" aria-label="Division name"><button id="da">Add division</button></div><p id="dm" class="small"></p></div>
-        <datalist id="dvl">${all.map(p => `<option value="${esc(p.first_name + ' ' + p.last_name)}">`).join('')}</datalist>${rows.map(x => `<div class="card" data-s="${esc(x.slug)}" style="margin-bottom:8px"><div class="bar"><input data-f="name" value="${esc(x.name)}" aria-label="Name"><input data-f="sort_order" type="number" value="${x.sort_order ?? 100}" style="max-width:80px" aria-label="Order"><label class="chip" style="margin:0"><input type="checkbox" data-f="active" style="width:auto;padding:0" ${x.active ? 'checked' : ''}> Shown</label></div><input data-f="blurb" value="${esc(x.blurb || '')}" placeholder="One-line description" aria-label="Description" style="width:100%;margin-top:6px"><div class="bar" style="margin-top:6px"><input data-f="email" value="${esc(x.email || '')}" placeholder="Contact email" aria-label="Email"><input data-f="phone" value="${esc(x.phone || '')}" placeholder="Contact phone" aria-label="Phone"></div><label class="small muted" style="display:block;margin-top:8px">Page text (simple HTML: p, h3, ul, ol, b)</label><textarea data-f="body" rows="5" style="width:100%">${esc(x.body || '')}</textarea><div style="margin-top:8px"><b class="small">Agents (${mem.filter(p => (p.divisions || []).includes(x.slug)).length})</b><div class="chips" style="margin:6px 0">${mem.filter(p => (p.divisions || []).includes(x.slug)).map(p => `<span class="chip">${esc(p.first_name + ' ' + p.last_name)} <button class="ghost" data-rmm="${p.id}" aria-label="Remove" style="padding:0 6px;min-height:0">×</button></span>`).join('') || '<span class="muted small">None yet</span>'}</div><div class="bar"><input data-addin list="dvl" placeholder="Add an agent by name" aria-label="Add agent"><button class="ghost" data-addm>Add</button></div></div><div class="bar" style="margin-top:6px"><button data-save>Save</button><a class="btn ghost" href="#/dept/${esc(x.slug)}">Open page</a><span class="small muted" data-m></span></div></div>`).join('')}`
-      document.getElementById('da').onclick = async () => {
-        const n = document.getElementById('dn').value.trim(), msg = document.getElementById('dm'); if (!n) { msg.textContent = 'Type a name first.'; return }
-        const slug = n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-        const { error } = await sb.from('departments').insert({ slug, name: n, kind: 'division', active: true, sort_order: rows.length + 10 })
-        if (error) msg.textContent = 'Could not add: ' + error.message; else draw()
-      }
-      app.querySelectorAll('[data-s]').forEach(card => {
-        card.querySelector('[data-save]').onclick = async () => {
-          const v = {}; card.querySelectorAll('[data-f]').forEach(i => { v[i.dataset.f] = i.type === 'checkbox' ? i.checked : i.value.trim() || null }); v.sort_order = +v.sort_order || 100; v.name = v.name || 'Division'
-          const { error } = await sb.from('departments').update(v).eq('slug', card.dataset.s); card.querySelector('[data-m]').textContent = error ? 'Could not save.' : 'Saved'
-        }
-        const slug = card.dataset.s
-        card.querySelector('[data-addm]').onclick = async () => {
-          const nm = card.querySelector('[data-addin]').value.trim().toLowerCase(), p = all.find(z => `${z.first_name} ${z.last_name}`.toLowerCase() === nm)
-          if (!p) { card.querySelector('[data-m]').textContent = 'Pick a name from the list.'; return }
-          if (!(p.divisions || []).includes(slug)) { const { error } = await sb.from('contacts').update({ divisions: [...(p.divisions || []), slug] }).eq('id', p.id); if (error) { card.querySelector('[data-m]').textContent = 'Could not add.'; return } }
-          draw()
-        }
-        card.querySelectorAll('[data-rmm]').forEach(b => b.onclick = async () => { const p = mem.find(z => z.id === b.dataset.rmm); await sb.from('contacts').update({ divisions: (p.divisions || []).filter(s => s !== slug) }).eq('id', p.id); draw() })
-      })
-    }
-    return draw()
   }
 
   if (tab === 'leadership') {

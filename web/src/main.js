@@ -54,7 +54,6 @@ const MENU = [
   ['Departments', null, [
     ['All departments', '#/dept', 'Who to ask and everything each offers'], ['Accounting', '#/dept/accounting'], ['Agent Success', '#/dept/agent-success'],
     ['Marketing, Events & Operations', '#/dept/marketing'], ['Risk & Compliance', '#/dept/compliance'], ['Technology', '#/dept/technology'], ['Preferred Partners', '#/partners', 'Lenders, title, inspectors and more']]],
-  ['Divisions', null, [['All divisions', '#/divisions', 'Luxury, Commercial, International and more'], ['Luxury', '#/dept/luxury'], ['Commercial', '#/dept/commercial'], ['International', '#/dept/international']]],
   ['Calendar', null, [['Calendar', '#/calendar', 'List, month and print'], ['Events', '#/events', 'Register for classes and events']]],
   ['Reserve', '#/reserve', null],
   ['Documents', '#/documents', null],
@@ -63,7 +62,7 @@ const MENU = [
     ['Office Information', '#/page/office'], ['Brokerage Information', '#/page/brokerage'], ['Leadership', '#/page/leadership'], ['Agent Leadership Council', '#/page/alc'],
     ['Culture', '#/page/culture'], ['KW MAC', '#/page/kwmac'], ['MVVBP', '#/page/mvvbp'], ['KW Logos', KWLOGOS]]],
   ['Resources', null, [
-    ['All resources', '#/help', 'Everything, by what you need to do'], ['Open House Exchange', '#/openhouses'], ['Showing Agents', '#/showing', 'Find, rate or become a showing agent'], ['Exclusives', '#/offmarket', 'Off-market listings'], ['Courses', '#/courses'], ['Training Videos', '#/videos'],
+    ['All resources', '#/help', 'Everything, by what you need to do'], ['Open House Exchange', '#/openhouses'], ['Divisions', '#/divisions', 'Luxury, Commercial, International'], ['Showing Agents', '#/showing', 'Find, rate or become a showing agent'], ['Exclusives', '#/offmarket', 'Off-market listings'], ['Courses', '#/courses'], ['Training Videos', '#/videos'],
     ['Listing Tools', '#/page/listing-tools'], ['Exclusive Resources', '#/page/exclusive-resources'], ['Resource Page', '#/wall'], ['Safety', '#/page/safety'], ['Contract Hotline', 'tel:+12814080214', '281-408-0214'], ['Canva', 'https://canva.kw.com'], ['Road Map', '#/page/roadmap']]],
   ['Command', 'https://agent.kw.com', null],
 ]
