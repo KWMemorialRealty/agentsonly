@@ -707,8 +707,12 @@ const routes = {
     const isAdm = me ? (await sb.rpc('is_admin')).data : false
     if (!pg && !isAdm) { app.innerHTML = `<div class="ph"><div><h1>${esc(PAGES[slug] || 'Page')}</h1></div></div><div class="card"><b>Nothing here yet.</b><p class="muted">Check back soon or <a href="#/"><u>go to the home page</u></a>.</p></div>`; return }
     const title = pg?.title || PAGES[slug] || slug
-    app.innerHTML = `<div class="ph"><div><h1>${esc(title)}</h1></div></div><div class="prose" id="pb">${pg?.body || '<p class="muted">Nothing here yet.</p>'}</div>
+    const pgm = await import('./pages.js')
+    if (slug === 'roadmap') return pgm.renderRoadmap(ctx())
+    const pbody = pg?.body ? await pgm.fillPage(slug, pg.body, ctx()) : pg?.body
+    app.innerHTML = `<div class="ph"><div><h1>${esc(title)}</h1></div></div><div class="prose" id="pb">${pbody || '<p class="muted">Nothing here yet.</p>'}</div>
 `
+    pgm.enhancePage(slug, ctx())
   },
 
 
