@@ -7,14 +7,27 @@ const st = { q: '', f: '', open: new Set(), all: null }
 
 // View-only files open inside the site with no download button. (A browser can still save what it displays; this is a convenience, not copy protection.)
 const mimeOf = p => (/\.(pdf)$/i.test(p) ? 'pdf' : /\.(png|jpe?g|gif|webp)$/i.test(p) ? 'img' : /\.(mp4|webm|mov)$/i.test(p) ? 'video' : 'other')
+async function pdfPages(url, el) {
+  const lib = await loadPdf(), pdf = await lib.getDocument({ url }).promise, w = Math.min(el.clientWidth || 800, 1000), dpr = Math.min(window.devicePixelRatio || 1, 2)
+  el.innerHTML = ''
+  const io2 = new IntersectionObserver(es => es.forEach(async en => {
+    if (!en.isIntersecting) return; const cv = en.target; io2.unobserve(cv); if (cv.dataset.r) return; cv.dataset.r = '1'
+    const pg = await pdf.getPage(+cv.dataset.p), v = pg.getViewport({ scale: (w / pg.getViewport({ scale: 1 }).width) * dpr })
+    cv.width = v.width; cv.height = v.height; cv.style.width = '100%'; cv.style.height = 'auto'
+    await pg.render({ canvasContext: cv.getContext('2d'), viewport: v }).promise
+  }), { rootMargin: '600px' })
+  const p1 = await pdf.getPage(1), r = p1.getViewport({ scale: 1 }); const ratio = r.height / r.width
+  for (let i = 1; i <= pdf.numPages; i++) { const cv = document.createElement('canvas'); cv.dataset.p = i; cv.width = 10; cv.height = Math.round(10 * ratio); cv.style.cssText = `width:100%;aspect-ratio:${r.width}/${r.height};background:#fff;border:1px solid var(--line);border-radius:6px;margin:0 0 12px;display:block`; el.appendChild(cv); io2.observe(cv) }
+}
 async function viewOnly(sb, app, esc, title, path, canDl = false) {
   const { data, error } = await sb.storage.from('documents').createSignedUrl(path, 900)
   if (error) { app.innerHTML = `<p class="err">Could not open ${esc(title)}.</p>`; return }
   const k = mimeOf(path), u = data.signedUrl
   const dlBtn = canDl ? `<p><button id="vdl">Download</button></p>` : ''
-  const body = k === 'pdf' ? `<iframe src="${esc(u)}${canDl ? '' : '#toolbar=0&navpanes=0'}" title="${esc(title)}" style="width:100%;height:82vh;border:1px solid var(--line);border-radius:14px;background:#fff"></iframe>` : k === 'img' ? `<img src="${esc(u)}" alt="${esc(title)}" style="max-width:100%;border-radius:14px" ${canDl ? '' : 'oncontextmenu="return false"'}>` : k === 'video' ? `<video src="${esc(u)}" controls ${canDl ? '' : 'controlsList="nodownload"'} style="width:100%;border-radius:14px"></video>` : `<div class="card"><b>This kind of file can't be previewed here.</b><p class="muted">${canDl ? 'Use Download to open it on your device.' : 'Ask the office if you need a copy.'}</p></div>`
+  const body = k === 'pdf' ? `<div id="pdfv" style="max-width:1000px"><p class="muted">Loading preview…</p></div>` : k === 'img' ? `<img src="${esc(u)}" alt="${esc(title)}" style="max-width:100%;border-radius:14px" ${canDl ? '' : 'oncontextmenu="return false"'}>` : k === 'video' ? `<video src="${esc(u)}" controls ${canDl ? '' : 'controlsList="nodownload"'} style="width:100%;border-radius:14px"></video>` : `<div class="card"><b>This kind of file can't be previewed here.</b><p class="muted">${canDl ? 'Use Download to open it on your device.' : 'Ask the office if you need a copy.'}</p></div>`
   app.innerHTML = `<p><a href="#/documents">← Documents</a></p><div class="ph"><div><h1>${esc(title)}</h1><p class="sub">${canDl ? 'Preview' : 'View only'}</p></div></div>${dlBtn}${body}`
   if (canDl) document.getElementById('vdl').onclick = () => downloadDoc(sb, path, title)
+  if (k === 'pdf') pdfPages(u, document.getElementById('pdfv')).catch(() => { document.getElementById('pdfv').innerHTML = `<iframe src="${esc(u)}${canDl ? '' : '#toolbar=0&navpanes=0'}" title="${esc(title)}" style="width:100%;height:82vh;border:1px solid var(--line);border-radius:14px;background:#fff"></iframe>` })
 }
 async function downloadDoc(sb, path, title) {
   const ext = (path.match(/\.[A-Za-z0-9]+$/) || [''])[0]
@@ -112,7 +125,7 @@ export async function renderDocuments(c, head = '') {
     if (t.dataset.open) {
       e.preventDefault(); const x = docs.find(y => y.id === t.dataset.open)
       if (x.external_url && !x.storage_path) return void window.open(x.external_url, '_blank', 'noopener')
-      return void viewOnly(sb, app, esc, x.title, x.storage_path, x.allow_download !== false || isAdm)
+      location.hash = '#/docview/' + x.id; return
     } else if (t.dataset.ed) {
       const x = docs.find(y => y.id === t.dataset.ed), f = document.getElementById('df'); f.id.value = x.id; f.title.value = x.title; f.description.value = x.description || ''; f.folder_id.innerHTML = opts(x.folder_id); f.audience.value = x.audience || 'agents'; f.allow_download.value = x.allow_download === false ? '0' : '1'; document.getElementById('dd').showModal()
     } else if (t.dataset.rm) {
@@ -176,4 +189,16 @@ export async function renderDoc(c, id) {
   const { data, error } = await sb.storage.from('documents').createSignedUrl(x.storage_path, 300)
   if (error) { app.innerHTML = `<p class="err">Could not open ${esc(x.title)}.</p>`; return }
   location.replace(data.signedUrl)
+}
+
+// In-site viewer (#/docview/<id>): its own page so the browser back button returns to the list.
+export async function renderDocView(c, id) {
+  const { sb, app, esc, need } = c
+  if (!need()) return
+  app.innerHTML = '<p class="muted">Opening the document…</p>'
+  const { data: x } = await sb.from('documents').select('title,storage_path,external_url,allow_download').eq('id', id).maybeSingle()
+  if (!x) { app.innerHTML = '<div class="card"><b>That document is no longer available.</b><p><a href="#/documents"><u>Browse all documents</u></a></p></div>'; return }
+  if (x.external_url && !x.storage_path) { location.replace(x.external_url); return }
+  const adm = (await sb.rpc('is_admin')).data
+  return viewOnly(sb, app, esc, x.title, x.storage_path, x.allow_download !== false || !!adm)
 }
