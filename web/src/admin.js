@@ -125,11 +125,11 @@ export async function renderAdmin(ctx, tab = 'events') {
   }
 
   if (tab === 'videos') {
-    const { data } = await sb.from('training_videos').select('id,title,description,category,active,published_at').order('published_at', { ascending: false }).limit(40)
+    const { data } = await sb.from('training_videos').select('id,title,description,category,active,published_at,materials').order('published_at', { ascending: false }).limit(40)
     const cats = ['Business', 'Compliance', 'Marketing', 'Technology']
     app.innerHTML = head + `<form class="card" id="f"><h3 style="margin-top:0">Add a training video</h3><label>YouTube link</label><input name="u" required placeholder="https://youtu.be/…"><p class="muted small" id="auto">Paste a link and the title and thumbnail fill in automatically.</p>
       <label>Title</label><input name="t" required><label>Description (shows under the video)</label><textarea name="desc" rows="4"></textarea><label>Topic</label><select name="c">${cats.map(c => `<option>${c}</option>`).join('')}</select><label>Trainer (optional)</label><input name="trainer"><p><button>Add video</button></p><p id="msg"></p></form>
-      <h2>Latest videos</h2>${(data || []).map(v => `<div class="tl"><time>${esc(v.category || '')}</time><div><b>${esc(v.title)}</b> ${v.active ? '' : '<span class="tag">hidden</span>'}<br><button class="ghost" data-tog="${v.id}" data-on="${v.active}">${v.active ? 'Hide' : 'Show'}</button> <button class="ghost" data-vd="${v.id}">Edit description</button> <button class="ghost" data-del="${v.id}">Delete</button></div></div>`).join('')}`
+      <h2>Latest videos</h2>${(data || []).map(v => `<div class="tl"><time>${esc(v.category || '')}</time><div><b>${esc(v.title)}</b> ${v.active ? '' : '<span class="tag">hidden</span>'}<br><button class="ghost" data-tog="${v.id}" data-on="${v.active}">${v.active ? 'Hide' : 'Show'}</button> <button class="ghost" data-vd="${v.id}">Edit description</button> <button class="ghost" data-vm="${v.id}">Class materials${(v.materials || []).length ? ' (' + v.materials.length + ')' : ''}</button> <button class="ghost" data-del="${v.id}">Delete</button></div></div>`).join('')}`
     const form = document.getElementById('f'); const ytId = u => (/(?:youtu\.be\/|v=|embed\/)([\w-]{11})/.exec(u) || [])[1]
     form.u.addEventListener('change', async () => {
       const id = ytId(form.u.value); if (!id) return
@@ -143,6 +143,13 @@ export async function renderAdmin(ctx, tab = 'events') {
     }
     document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (!confirm('Delete this video permanently?')) return; const { error } = await sb.from('training_videos').delete().eq('id', b.dataset.del); error ? alert(error.message) : renderAdmin(ctx, 'videos') })
     document.querySelectorAll('[data-vd]').forEach(b => b.onclick = async () => { const v = data.find(x => x.id === b.dataset.vd); const t = prompt('Description', v.description || ''); if (t === null) return; await sb.from('training_videos').update({ description: t || null }).eq('id', v.id); renderAdmin(ctx, 'videos') })
+    document.querySelectorAll('[data-vm]').forEach(b => b.onclick = async () => {
+      const v = data.find(x => x.id === b.dataset.vm)
+      const t = prompt('Class materials for this video. One per line: Label | https://link (Dropbox, Google Drive, or any web link). Leave empty to remove all.', (v.materials || []).map(m => `${m.label} | ${m.url}`).join('\n')); if (t === null) return
+      const m = t.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const i = l.indexOf('|'); return i < 0 ? { label: 'Class materials', url: l } : { label: l.slice(0, i).trim() || 'Class materials', url: l.slice(i + 1).trim() } })
+      if (m.some(x => !/^https?:\/\//i.test(x.url))) return alert('Each link must start with https://')
+      const { error } = await sb.from('training_videos').update({ materials: m }).eq('id', v.id); error ? alert(error.message) : renderAdmin(ctx, 'videos')
+    })
     document.querySelectorAll('[data-tog]').forEach(b => b.onclick = async () => { await sb.from('training_videos').update({ active: b.dataset.on !== 'true' }).eq('id', b.dataset.tog); renderAdmin(ctx, 'videos') })
   }
 

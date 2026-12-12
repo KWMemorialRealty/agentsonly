@@ -68,6 +68,7 @@ export async function renderAgents(c) {
 }
 
 
+import { tagInput, wireTags, areaSuggestions } from './tags.js'
 import { privateHtml, savePrivate, history, resize } from './crm.js'
 
 export async function renderMe(c) {
@@ -87,13 +88,14 @@ export async function renderMe(c) {
       <label>My DISC scores <span class="muted small">(enter the number for each letter, 0 to 100)</span></label><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">${[['d', 'D'], ['i', 'I'], ['s', 'S'], ['c', 'C']].map(([k, l]) => `<div><label style="margin-top:0">${l}</label><input name="disc_${k}" type="number" min="0" max="100" inputmode="numeric" value="${a['disc_' + k] ?? ''}"></div>`).join('')}</div>
       ${ar('languages', 'Languages', 'English, Spanish')}${ar('specialties', 'Specialties', 'First-time buyers, luxury')}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px">${f('city', 'City')}${f('zip', 'Zip code')}</div>
-      <label>Market areas I serve <span class="muted small">(type them, separated by commas)</span></label><input name="ma_other" value="${esc(list(a.market_areas).join(', '))}" placeholder="e.g. Katy, Fulshear, Galveston, Memorial, Heights">
+      <label>Market areas I serve <span class="muted small">(start typing and pick from the list, or press Enter to add your own)</span></label>${tagInput('ma_other', list(a.market_areas), esc)}
       ${SOC.map(([k, l]) => f(k, l + ' link', 'https://…')).join('')}
       <label><input type="checkbox" name="show" style="width:auto" ${a.show_in_directory === false ? '' : 'checked'}> Show my card in the Agent Directory</label>
       ${privateHtml(pv, esc)}
       <p><button>Save profile</button></p><p id="msg"></p></form>
     <div class="card" style="max-width:760px"><h3 style="margin-top:0">My classes, events and courses</h3>${hist.html}</div>`
   const msg = (t, bad) => { const m = document.getElementById('msg'); m.textContent = t; m.className = bad ? 'err' : 'ok' }
+  { const tg = wireTags(document.getElementById('f'), 'ma_other', []); areaSuggestions(sb).then(s => tg?.addSuggestions(s)) }
   document.getElementById('file').onchange = async e => {
     const file = e.target.files[0]; if (!file) return
     try {
