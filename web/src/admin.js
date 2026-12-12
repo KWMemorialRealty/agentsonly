@@ -18,6 +18,7 @@ export async function renderAdmin(ctx, tab = 'events') {
     ['creds', 'Credentials', 'People', 'Licenses, certifications and designations you track for agents.'],
     ...(isSuper ? [['roles', 'Admins', 'People', 'Choose who is a super user, full admin or content admin.'], ['activity', 'Admin activity', 'People', 'History of what every admin changed: who, what, when. Super users only.']] : []),
     ['events', 'Events', 'Events and rooms', 'Create events with RSVPs, capacity and price. Check people in on the day.'],
+    ['pushevent', 'Put an event on a page', 'Events and rooms', 'If a department or division page does not pick up an event by itself, choose the event and the pages it should appear on.'],
     ['attendance', 'Attendance', 'Events and rooms', 'Confirm who really attended Google Calendar sessions. Saved on each private agent record.'],
     ['bookings', 'Bookings', 'Events and rooms', 'Conference room bookings: see, move or cancel any booking.'],
     ['rooms', 'Rooms', 'Events and rooms', 'Rooms agents can book: names, photos, booking length and hours.'],
@@ -338,27 +339,26 @@ export async function renderAdmin(ctx, tab = 'events') {
 
   if (tab === 'leadership') {
     const { STAFF_GROUPS } = await import('./crm.js')
-    const load = async () => (await sb.from('contacts').select('id,first_name,last_name,staff_group,staff_title,staff_blurb,staff_order,show_in_directory').not('staff_group', 'is', null).order('staff_order')).data || []
     const draw = async () => {
-      const rows = await load()
-      const people = (await sb.from('contacts').select('id,first_name,last_name').is('staff_group', null).eq('label', 'active_agent').order('last_name').limit(1000)).data || []
-      app.innerHTML = `${head}<p class="muted">This controls the <a href="#/page/leadership"><u>Leadership and Support Team page</u></a>. Choose the team, title and order for each person. Remove takes them off the page only.</p>
-        <div class="card" style="margin-bottom:12px"><b>Add someone</b><div class="bar" style="margin-top:8px"><input id="lp" list="lpl" placeholder="Start typing a name" aria-label="Person to add"><datalist id="lpl">${people.map(p => `<option value="${esc(p.first_name + ' ' + p.last_name)}" data-id="${p.id}">`).join('')}</datalist><select id="lg" aria-label="Team">${STAFF_GROUPS.map(([g]) => `<option>${esc(g)}</option>`).join('')}</select><button id="la">Add to page</button></div><p id="lm" class="small"></p></div>
-        ${STAFF_GROUPS.map(([g]) => { const r = rows.filter(x => x.staff_group === g); return r.length ? `<h2 style="margin:18px 0 6px">${esc(g)}</h2>${r.map(x => `<div class="card" data-id="${x.id}" style="margin-bottom:8px"><div class="bar"><b style="min-width:150px">${esc(x.first_name)} ${esc(x.last_name)}</b><input data-f="staff_title" value="${esc(x.staff_title || '')}" placeholder="Title" aria-label="Title"><select data-f="staff_group" aria-label="Team">${STAFF_GROUPS.map(([k]) => `<option ${k === x.staff_group ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select><input data-f="staff_order" type="number" min="1" value="${x.staff_order ?? 100}" style="max-width:80px" aria-label="Order"></div>${g === 'Leadership' ? `<input data-f="staff_blurb" value="${esc(x.staff_blurb || '')}" placeholder="One-line description" aria-label="Description" style="width:100%;margin-top:6px">` : ''}<div class="bar" style="margin-top:6px"><button data-save>Save</button><button class="ghost" data-rm>Remove from page</button><span class="small muted" data-s></span></div></div>`).join('')}` : '' }).join('')}`
-      const w = app.querySelector('#la')
-      w.onclick = async () => {
-        const nm = document.getElementById('lp').value.trim().toLowerCase(), p = people.find(x => `${x.first_name} ${x.last_name}`.toLowerCase() === nm)
+      const [{ data: rows }, { data: people }] = await Promise.all([sb.from('staff_roles').select('id,contact_id,staff_group,staff_title,staff_blurb,staff_ask,staff_order,contacts!inner(first_name,last_name)').order('staff_order'), sb.from('contacts').select('id,first_name,last_name').eq('label', 'active_agent').order('last_name').limit(1500)])
+      app.innerHTML = `${head}<p class="muted">This controls the <a href="#/page/leadership"><u>Leadership and Support Team page</u></a> and each department's "Who to contact". One person can have several roles (for example Assistant Team Leader and Tech Trainer): add one line per role and they appear in each section. Everyone listed here also gets basic admin access automatically; a super user can raise it under Admins. Virtual assistants are added the same way: they need to be an active contact so they can sign in.</p>
+        <form class="card" id="la"><h3 style="margin-top:0">Add a role</h3><div class="bar"><input id="lp" list="lpl" placeholder="Start typing a name" aria-label="Person" required autocomplete="off"><datalist id="lpl">${(people || []).map(p => `<option value="${esc(p.first_name + ' ' + p.last_name)}">`).join('')}</datalist><select id="lg" aria-label="Team">${STAFF_GROUPS.map(([g]) => `<option>${esc(g)}</option>`).join('')}</select><input id="lt" placeholder="Title (e.g. Tech Trainer)" aria-label="Title"><button>Add role</button></div><p id="lm" class="small"></p></form>
+        ${STAFF_GROUPS.map(([g]) => { const r = (rows || []).filter(x => x.staff_group === g); return r.length ? `<h2 style="margin:18px 0 6px">${esc(g)}</h2>${r.map(x => `<div class="card" data-id="${x.id}" style="margin-bottom:8px"><div class="bar"><b style="min-width:150px">${esc(x.contacts.first_name)} ${esc(x.contacts.last_name)}</b><input data-f="staff_title" value="${esc(x.staff_title || '')}" placeholder="Title" aria-label="Title"><select data-f="staff_group" aria-label="Team">${STAFF_GROUPS.map(([k]) => `<option ${k === x.staff_group ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select><input data-f="staff_order" type="number" min="1" value="${x.staff_order ?? 100}" style="max-width:80px" aria-label="Order"></div>${g === 'Leadership' ? `<input data-f="staff_blurb" value="${esc(x.staff_blurb || '')}" placeholder="One-line description" aria-label="Description" style="width:100%;margin-top:6px">` : ''}<input data-f="staff_ask" value="${esc(x.staff_ask || '')}" placeholder="Ask them about… (shows on the department page)" aria-label="Ask about" style="width:100%;margin-top:6px"><div class="bar" style="margin-top:6px"><button data-save>Save</button><button class="ghost" data-rm>Remove this role</button><span class="small muted" data-s></span></div></div>`).join('')}` : '' }).join('')}`
+      document.getElementById('la').onsubmit = async e => {
+        e.preventDefault()
+        const nm = document.getElementById('lp').value.trim().toLowerCase(), p = (people || []).find(x => `${x.first_name} ${x.last_name}`.toLowerCase() === nm)
         if (!p) { document.getElementById('lm').textContent = 'Pick a name from the list.'; return }
-        const { error } = await sb.from('contacts').update({ staff_group: document.getElementById('lg').value, staff_order: 100 }).eq('id', p.id)
-        if (error) { document.getElementById('lm').textContent = 'Could not add: ' + error.message; return } draw()
+        const { error } = await sb.from('staff_roles').insert({ contact_id: p.id, staff_group: document.getElementById('lg').value, staff_title: document.getElementById('lt').value.trim() || null, staff_order: 100 })
+        if (error) { document.getElementById('lm').textContent = /duplicate/.test(error.message) ? 'They already have that role.' : 'Could not add: ' + error.message; return } draw()
       }
       app.querySelectorAll('.card[data-id]').forEach(card => {
         const id = card.dataset.id, st = card.querySelector('[data-s]')
         card.querySelector('[data-save]').onclick = async () => {
-          const v = {}; card.querySelectorAll('[data-f]').forEach(i => { v[i.dataset.f] = i.value }); v.staff_order = +v.staff_order || 100
-          const { error } = await sb.from('contacts').update(v).eq('id', id); st.textContent = error ? 'Could not save.' : 'Saved'; if (!error) setTimeout(draw, 500)
+          const v = {}; card.querySelectorAll('[data-f]').forEach(i => { v[i.dataset.f] = i.value.trim ? i.value.trim() : i.value }); v.staff_order = +v.staff_order || 100
+          ;['staff_title', 'staff_blurb', 'staff_ask'].forEach(k => { if (k in v) v[k] = v[k] || null })
+          const { error } = await sb.from('staff_roles').update(v).eq('id', id); st.textContent = error ? 'Could not save.' : 'Saved'; if (!error) setTimeout(draw, 500)
         }
-        card.querySelector('[data-rm]').onclick = async () => { const { error } = await sb.from('contacts').update({ staff_group: null }).eq('id', id); if (error) st.textContent = 'Could not remove.'; else draw() }
+        card.querySelector('[data-rm]').onclick = async () => { const { error } = await sb.from('staff_roles').delete().eq('id', id); if (error) st.textContent = 'Could not remove.'; else draw() }
       })
     }
     return draw()
@@ -366,6 +366,24 @@ export async function renderAdmin(ctx, tab = 'events') {
 
   if (tab === 'showing') { const m = await import('./showing.js'); return m.adminShowing(ctx, head) }
 
+  if (tab === 'pushevent') {
+    const [{ data: ds }, { data: ev }] = await Promise.all([sb.from('departments').select('slug,name,kind,event_titles').order('sort_order'), sb.from('calendar_events').select('title,starts_at').gte('ends_at', new Date().toISOString()).order('starts_at').limit(1500)])
+    const seen = new Map(); (ev || []).forEach(e => { const t = e.title.trim(); if (t && !/^private event/i.test(t) && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), { t, d: e.starts_at }) })
+    const titles = [...seen.values()]
+    const fd = d => new Date(d).toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' })
+    app.innerHTML = head + `<form class="card" id="pf"><h3 style="margin-top:0">Put an event on pages</h3><label>Event (upcoming calendar events)</label><input id="pe" list="pel" required placeholder="Start typing the event name" autocomplete="off"><datalist id="pel">${titles.map(x => `<option value="${esc(x.t)}">${esc(fd(x.d))}</option>`).join('')}</datalist>
+      <label>Show it on</label><div class="chips">${(ds || []).map(d => `<label class="chip" style="margin:0"><input type="checkbox" name="pg" value="${esc(d.slug)}" style="width:auto;padding:0"> ${esc(d.name)}</label>`).join('')}</div>
+      <p class="muted small">Every date of this event (for example each week of a recurring class) will show on those pages.</p><p><button>Put it on these pages</button></p><p id="msg"></p></form>
+      <h2>Events placed by hand</h2>${(ds || []).filter(d => (d.event_titles || []).length).map(d => `<div class="card" style="margin-bottom:8px"><b>${esc(d.name)}</b><div class="chips" style="margin-top:6px">${d.event_titles.map(t => `<span class="chip">${esc(t)} <button class="ghost" data-un="${esc(d.slug)}" data-t="${esc(t)}" style="padding:0 8px;margin-left:4px" aria-label="Remove ${esc(t)} from ${esc(d.name)}">✕</button></span>`).join('')}</div></div>`).join('') || '<p class="muted">Nothing placed by hand yet.</p>'}`
+    document.getElementById('pf').onsubmit = async ev => {
+      ev.preventDefault(); const t = document.getElementById('pe').value.trim(), pgs = [...document.querySelectorAll('input[name=pg]:checked')].map(x => x.value)
+      if (!t || !pgs.length) return msg('Pick an event and at least one page.', 1)
+      for (const slug of pgs) { const d = ds.find(x => x.slug === slug); const cur = d.event_titles || []; if (cur.includes(t)) continue; const { error } = await sb.from('departments').update({ event_titles: [...cur, t] }).eq('slug', slug); if (error) return msg(error.message, 1) }
+      renderAdmin(ctx, 'pushevent')
+    }
+    document.querySelectorAll('[data-un]').forEach(b => b.onclick = async () => { const d = ds.find(x => x.slug === b.dataset.un); await sb.from('departments').update({ event_titles: (d.event_titles || []).filter(x => x !== b.dataset.t) }).eq('slug', d.slug); renderAdmin(ctx, 'pushevent') })
+    return
+  }
   if (tab === 'attendance') {
     const since = new Date(Date.now() - 120 * 864e5).toISOString()
     const [{ data }, { data: evs }, { data: ppl }] = await Promise.all([

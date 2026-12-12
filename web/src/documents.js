@@ -66,7 +66,8 @@ export async function renderDocuments(c, head = '') {
   { const pp = new URLSearchParams((location.hash.split('?')[1] || '')); st.q = pp.get('q') || ''; if (pp.get('f')) st.f = pp.get('f') }
   const { sb, app, esc, me, need } = c
   if (!need()) return
-  const isAdm = me ? (await sb.rpc('is_admin')).data : false
+  const isAdmReal = me ? (await sb.rpc('is_admin')).data : false
+  const isAdm = isAdmReal && !!head // uploading and editing happen only inside Admin → Documents
   let folders = [], docs = []
   const load = async () => {
     const [{ data: f }, { data: dd }] = await Promise.all([sb.from('doc_folders').select('id,name,sort_order,parent_id').order('sort_order').order('name'), sb.from('documents').select('allow_download,audience,id,folder_id,title,description,storage_path,external_url,size_bytes,mime,created_at').order('title')])
@@ -100,6 +101,7 @@ export async function renderDocuments(c, head = '') {
   }
   const opts = sel => `<option value="">Unfiled</option>${flat().map(f => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.path)}</option>`).join('')}`
   app.innerHTML = `${head || '<div class="ph"><div><h1>Market Center Documents</h1><p class="sub">Policies, contracts, forms and logos.</p></div></div>'}
+    ${isAdmReal && !head ? '<p class="noprint small" style="margin:0 0 10px"><a href="#/admin/documents"><u>Admin: add or edit documents in Admin → Documents</u></a></p>' : ''}
     <div class="noprint" style="margin:0 0 10px"><input id="dq" type="search" placeholder="Search documents" value="${esc(st.q)}" aria-label="Search documents" style="max-width:420px;width:100%"></div>
     <div class="chips noprint"><button class="chip" data-fc="">All</button>${kids(null).map(f => `<button class="chip" data-fc="${f.id}">${esc(f.name)}</button>`).join('')}</div>
     ${isAdm ? `<div class="card noprint" id="up" style="margin:14px 0"><h3 style="margin-top:0">Add documents</h3>
